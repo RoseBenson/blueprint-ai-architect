@@ -3,6 +3,8 @@ import type { Plan } from "./plan";
 
 export interface Threat { id: string; code?: string; title: string; level: Level; why: Dual; fix: Dual; parts: string[] }
 export interface StrideRow { element: string; kind: "Spoofing" | "Tampering" | "Repudiation" | "Information disclosure" | "Denial of service" | "Elevation of privilege"; threat: Dual; fix: Dual; level: Level }
+/** The edition of the OWASP list whose codes are used below. A newer edition exists and renumbers the list, so codes must not be mixed. */
+export const OWASP_EDITION = "OWASP Top 10 for LLM Applications, 2025 edition. A 2026 edition was published in August 2026 with the same ten risks in a different order, and System prompt leakage renamed Hidden Context Exposure.";
 export interface ThreatModel { owasp: Threat[]; stride: StrideRow[]; notes: Dual[] }
 
 interface Ctx { plan: Plan; ids: Set<string>; llm: boolean; people: boolean; actions: boolean; retrieval: boolean; exposed: boolean; agent: boolean; sensitive: boolean; high: boolean }
@@ -27,7 +29,7 @@ const OWASP: { id: string; code: string; title: string; when: (c: Ctx) => Level 
   { id: "llm06", code: "LLM06", title: "Excessive agency", parts: ["tools", "ui-review", "audit"], when: (c) => (c.llm && (c.actions || c.agent) ? bump("medium", c.actions && c.plan.profile.oversight === "none") : null),
     why: d("An AI that can act on its own can do more damage when it is wrong, tricked or misunderstood.", "Over-broad tools, permissions or autonomy let a single faulty output cause real-world side effects."),
     fix: d("Give it the fewest abilities it needs, require approval for anything that cannot be undone and keep an off switch.", "Least-privilege tools, scoped credentials, human approval for irreversible actions, rate and spend limits, and a kill switch.") },
-  { id: "llm07", code: "LLM07", title: "System prompt leakage", parts: ["guardrails"], when: (c) => (c.llm && c.exposed ? "low" : null),
+  { id: "llm07", code: "LLM07", title: "System prompt leakage (Hidden Context Exposure in the 2026 edition)", parts: ["guardrails"], when: (c) => (c.llm && c.exposed ? "low" : null),
     why: d("Users may be able to coax the AI into revealing its hidden instructions, which should never contain secrets.", "Extraction of system prompts can expose logic, credentials or policy details."),
     fix: d("Never put secrets or passwords in the instructions, and assume they can be read.", "Keep secrets out of prompts, enforce controls outside the model, and treat the prompt as public.") },
   { id: "llm08", code: "LLM08", title: "Vector and embedding weaknesses", parts: ["vector-db", "identity"], when: (c) => (c.ids.has("vector-db") ? bump("medium", c.sensitive && c.people) : null),
@@ -75,6 +77,8 @@ export function buildThreatModel(plan: Plan): ThreatModel {
   const notes: Dual[] = [
     d("This is a starting point drawn from common patterns. A security specialist should review it against your actual design before launch.", "Pattern-based threat model; validate against the implemented design, data flows and trust boundaries."),
     d("Test it for real: ask someone to try to trick it, leak data and run it up.", "Schedule red-teaming covering injection, exfiltration, abuse and denial of wallet before general availability."),
+    d("The risk list uses the 2025 edition of the OWASP list for language-model applications. A newer 2026 edition reorders it, so check the current one.", "Codes follow the OWASP Top 10 for LLM Applications 2025. The 2026 edition renumbers the list and renames LLM07; do not mix numberings. The STRIDE table is a general method, not designed for language-model risks, so it is paired here with the OWASP list."),
+    ...(ctx.agent || ctx.actions ? [d("Designs where the AI acts on its own should also be reviewed against the OWASP list for agentic applications (2026), which covers goal hijacking, tool misuse and identity and privilege abuse.", "Also review against the OWASP Top 10 for Agentic Applications (2026): ASI01 goal hijack, ASI02 tool misuse, ASI03 identity and privilege abuse, among others.")] : []),
   ];
   return { owasp, stride, notes };
 }

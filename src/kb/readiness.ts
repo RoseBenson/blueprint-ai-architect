@@ -13,17 +13,17 @@ export const SCALE: { value: number; label: string }[] = [
 
 export const DIMENSIONS: Dimension[] = [
   { id: "data", label: "Data", blurb: d("Whether the information the AI needs exists, is findable and is clean.", "Availability, quality, access and ownership of the data the system depends on."),
-    fix: d("Before building anything, find the data, name an owner for each source and clean a sample. This is the best money you will spend.", "Run a data inventory and profiling sprint; assign owners, fix access, and measure parse quality before model work."),
-    cost: d("Skipping this is the most common reason AI projects stall.", "Poor data caps quality regardless of model choice.") },
+    fix: d("Before building anything, find the data, name an owner for each source and clean a sample. This is usually money well spent.", "Run a data inventory and profiling sprint; assign owners, fix access, and measure parse quality before model work."),
+    cost: d("Skipping this is a frequent reason AI projects stall.", "Poor data caps quality regardless of model choice.") },
   { id: "skills", label: "Skills and capacity", blurb: d("Whether you have people who can build, run and improve it.", "Engineering, data and product capacity to build and operate the system."),
     fix: d("Choose a managed product or a partner, and make sure someone inside is trained to own it afterwards.", "Prefer managed services and a partner for the first release, with an explicit knowledge-transfer plan."),
     cost: d("AI systems need ongoing care, not a one-off build.", "Production LLM and ML systems need continuous evaluation and maintenance.") },
   { id: "governance", label: "Governance and risk", blurb: d("Whether there are clear owners, rules and sign-off for using AI.", "Policies, accountability, risk acceptance and review routes for AI use."),
     fix: d("Agree who is accountable, what AI may and may not be used for, and who signs off. A one-page policy is a fine start.", "Establish an AI policy, an accountable owner, a lightweight review board and a register of AI systems."),
-    cost: d("Without this, projects stall at the last hurdle when legal or security sees them.", "Late-stage compliance and security review is the commonest cause of delayed launches.") },
+    cost: d("Without this, projects stall at the last hurdle when legal or security sees them.", "Late-stage compliance and security review is a frequent cause of delayed launches.") },
   { id: "change", label: "People and change", blurb: d("Whether the people who will use it want it and have time to adopt it.", "Sponsorship, user involvement and capacity to change working practices."),
     fix: d("Involve the real users now, find a sponsor with budget and authority, and plan time for training.", "Secure an executive sponsor, recruit pilot users as co-designers, and budget for training and process change."),
-    cost: d("A technically good tool that nobody uses delivers nothing.", "Adoption, not accuracy, is often the binding constraint on value.") },
+    cost: d("A technically good tool that nobody uses delivers nothing.", "Adoption, not accuracy, can be the binding constraint on value.") },
 ];
 
 export const STATEMENTS: Statement[] = [

@@ -23,7 +23,7 @@ function KeyBox() {
   );
 }
 
-const PRIVACY = "Blueprint works fully without this. If you use it, the text shown here is sent from your browser straight to Anthropic's API using your own key, and you are billed by them. Nothing is sent until you click, and your key is never sent anywhere else.";
+const PRIVACY = "Blueprint works fully without this. If you use it, the text shown here is sent from your browser straight to Anthropic's API using your own key, and you are billed by them. Nothing is sent until you click, and your key is never sent anywhere else. Anyone with access to this browser could read a key stored in it, so use a key with a spending limit, and do not use it on a shared computer. An AI second opinion can be wrong about products and regulations, so treat it with the same caution as the rest of the plan.";
 
 /** Describe a project in free text and let the AI pre-fill the interview. */
 export function AiIntake() {

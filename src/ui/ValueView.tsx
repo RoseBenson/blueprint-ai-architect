@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { money } from "../engine/format";
 import type { Plan } from "../engine/plan";
 import { RAMP_MONTHS, computeValue, defaultValueInputs, type ValueInputs } from "../engine/value";
+import { VALUE_READING } from "../kb/caution";
 import { industryById } from "../kb/industries";
 import type { Mode } from "../kb/types";
 import { store, useStore } from "../store";
@@ -92,6 +93,7 @@ export default function ValueView({ plan, mode }: { plan: Plan; mode: Mode }) {
           <Num label="Cost of one such mistake or loss" prefix="$" value={v.costPerError} step={10} onChange={(x) => set({ costPerError: x })} />
           <Num label="Other benefit per month" hint="Extra sales, savings or avoided fees" prefix="$" value={v.otherMonthly} step={100} onChange={(x) => set({ otherMonthly: x })} />
         </div>
+        <p className="note"><strong>Time saved is not always money saved.</strong> Studies of AI assistants find modest and widely varying gains, and self-reported time savings tend to exceed measured ones. Start cautious and replace these guesses with measurements from your own pilot. Further reading: {VALUE_READING.map((x, i) => <span key={x.url}>{i > 0 && "; "}<a href={x.url} target="_blank" rel="noopener noreferrer">{x.label}</a></span>)}.</p>
         <p className="note">Typical measures for this sector: {ind.outcomes.map((o) => o[mode].toLowerCase()).join("; ")}. Benefits are estimates, not promises. Agree the measure with the business owner before the pilot and check it afterwards.</p>
       </section>
     </div>

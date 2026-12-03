@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { RESULT_TABS, store, usePlan, useStore } from "../store";
 import BuildView from "./BuildView";
+import Caution from "./Caution";
 import ComplianceView from "./ComplianceView";
 import CostView from "./CostView";
 import DiagramView from "./DiagramView";
@@ -49,6 +50,7 @@ export default function Results() {
       </nav>
 
       <div role="tabpanel" className="tabpanel">
+        <Caution area={(["cost", "value", "compliance", "security", "readiness", "build"] as const).find((a) => a === s.tab) ?? "overview"} mode={s.mode} dated={s.tab === "compliance" || s.tab === "security" || s.tab === "build"} />
         {s.tab === "overview" && <Overview plan={plan} mode={s.mode} />}
         {s.tab === "architecture" && <DiagramView plan={plan} mode={s.mode} />}
         {s.tab === "cost" && <CostView plan={plan} mode={s.mode} />}

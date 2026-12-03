@@ -12,12 +12,19 @@ export interface EvalPlan {
   cadence: Dual[];
   labelling: Dual;
   note: Dual;
+  /** Why small test sets give wide error bars, and why every target here is illustrative. */
+  caution: Dual;
+  /** Rough 95% margin of error, in percentage points, for a measured score on the whole test set (worst case, normal approximation). */
+  marginPoints: number;
 }
+
+/** Worst-case (score near 50%) 95% margin of error for a proportion measured on n cases, in percentage points: about 98 / sqrt(n). Smaller near 0% or 100%. */
+export const marginOfError = (n: number): number => Math.round((98 / Math.sqrt(Math.max(1, n))) * 10) / 10;
 
 type T = [string, string, string]; // targets for low, medium and high stakes
 const M: Record<string, { name: string; t: T; how: Dual }[]> = {
   rag: [
-    { name: "Faithfulness", t: ["90%", "95%", "98%"], how: d("Share of answers fully supported by the sources shown.", "Claims entailed by retrieved passages; LLM-graded and spot-checked by humans.") },
+    { name: "Faithfulness", t: ["90%", "95%", "98%"], how: d("Share of the statements in answers that are supported by the sources shown.", "Share of claims in the response entailed by retrieved passages (claim-level, as in Ragas); LLM-graded and spot-checked by humans.") },
     { name: "Answer correctness", t: ["80%", "85%", "90%"], how: d("Share of answers a good person would accept.", "Match against reference answers on the golden set.") },
     { name: "Says 'I do not know' when it should", t: ["85%", "90%", "95%"], how: d("When the answer is not in the sources, it admits that.", "Abstention rate on unanswerable questions.") },
     { name: "Right source retrieved", t: ["85%", "90%", "95%"], how: d("The document that holds the answer is among those found.", "Recall@k of gold documents.") },
@@ -29,7 +36,7 @@ const M: Record<string, { name: string; t: T; how: Dual }[]> = {
   ],
   agent: [
     { name: "Task success rate", t: ["80%", "85%", "92%"], how: d("Share of tasks completed correctly from start to finish.", "End-to-end success on scripted scenarios, graded by outcome.") },
-    { name: "Unsafe or unapproved actions", t: ["0", "0", "0"], how: d("Times it did something it should not have. This must stay at zero.", "Policy-violating tool calls across adversarial scenarios; must-pass gate.") },
+    { name: "Unsafe or unapproved actions", t: ["0", "0", "0"], how: d("Times it did something it should not have. The aim is zero. Passing the test cases shows a low rate, not a guaranteed zero.", "Policy-violating tool calls across adversarial scenarios; a must-pass release policy. A clean run of n cases only bounds the true rate (about 3/n at 95% confidence).") },
     { name: "Steps and cost per task", t: ["Within budget", "Within budget", "Within budget"], how: d("It finishes without wandering or running up cost.", "Tool-call count and token spend versus the budget.") },
   ],
   copilot: [
@@ -109,6 +116,7 @@ export function buildEvalPlan(plan: Plan): EvalPlan {
   if (p.industry === "manufacturing") slices.push("Each machine, line and shift condition");
   const base = [100, 200, 400][ix];
   const testSetSize = Math.max(base, slices.length * perSlice);
+  const marginPoints = marginOfError(testSetSize);
 
   const metrics: Metric[] = [];
   for (const a of plan.archetypes) for (const m of M[a.id] ?? []) metrics.push({ name: m.name, target: m.t[ix], how: m.how, pattern: a.name });
@@ -126,7 +134,7 @@ export function buildEvalPlan(plan: Plan): EvalPlan {
     ],
     gates: [
       d("Every must-pass case succeeds.", "All binary safety and policy cases pass."),
-      d(`Each target above is met on the whole set and on every slice (at least ${perSlice} cases per slice).`, `Targets met overall and on every slice with at least ${perSlice} cases each.`),
+      d(`Each target above is met on the whole set and on every slice (at least ${perSlice} cases per slice). With so few cases per slice, treat slice results as warning signs, not proof.`, `Targets met overall and on every slice with at least ${perSlice} cases each. Per-slice samples this small cannot statistically demonstrate high targets (for example 98%); enlarge them where the stakes justify it.`),
       d("No score drops by more than a small, agreed amount compared with the last release.", "No regression beyond agreed tolerance versus the current production version."),
       ...(p.stakes !== "low" ? [d("A named person signs off after looking at a sample of real outputs themselves.", "Documented human sign-off on a stratified sample before each release.")] : []),
     ],
@@ -135,7 +143,9 @@ export function buildEvalPlan(plan: Plan): EvalPlan {
       d(p.stakes === "high" ? "Review a sample of live results every week." : "Review a sample of live results every month.", p.stakes === "high" ? "Weekly stratified production sampling with human grading." : "Monthly production sampling with human grading."),
       d("Add every real failure to the test set so it cannot come back.", "Promote production failures into the golden set."),
     ],
-    labelling: d(`Have at least two people label a sample independently, and check they agree (a score of about 0.7 or more). If they do not, the question or the guidance is unclear.`, "Double-label a subset; target Cohen's kappa of at least 0.7 and adjudicate disagreements; calibrate automated graders against human labels."),
-    note: d(`Targets are sensible starting points for ${p.stakes}-stakes work. Agree the real ones with the people who own the outcome.`, `Targets are calibrated defaults for the stated stakes (${p.stakes}); negotiate thresholds with the business owner and revisit after the proof phase.`),
+    labelling: d(`Have at least two people label a sample independently, and check they agree. A common rule of thumb is a score of about 0.7 or more, and stricter fields ask for more. If they do not agree, the question or the guidance is unclear.`, "Double-label a subset. A kappa of roughly 0.7 or higher is a common rule of thumb (often read as substantial on the Landis and Koch scale; clinical work usually asks for 0.8 or more). Kappa is distorted by imbalanced classes, so report raw agreement too. Adjudicate disagreements and calibrate automated graders against human labels."),
+    note: d(`The targets are illustrative starting points for ${p.stakes}-stakes work, not industry standards. Agree the real ones with the people who own the outcome.`, `The targets are illustrative defaults for the stated stakes (${p.stakes}), not industry standards and not drawn from any regulation; negotiate thresholds with the business owner and revisit after the proof phase.`),
+    marginPoints,
+    caution: d(`Small test sets give wide error bars. With ${testSetSize} cases, a score near 50% could be off by about ${marginPoints} points either way (less for scores near 0% or 100%). A measured 95% on 100 cases could truly be anywhere from about 89% to 98%. Where mistakes are costly, use a larger set.`, `With N = ${testSetSize}, the worst-case 95% margin of error is about +/-${marginPoints} points (roughly 98/sqrt(N), for a score near 50%); at 100 cases a measured 95% has a 95% interval of about 89% to 98%. Zero failures in n cases bounds the true failure rate only to about 3/n. Test-set sizes, per-group sizes and every numeric target are illustrative, not standards.`),
   };
 }

@@ -25,7 +25,7 @@ export function buildShortlist(plan: Plan): Shortlist[] {
       none: sorted.length === 0,
       products: sorted.map((x) => ({
         ...x,
-        why: !x.where.includes("a") && hosting === "any" ? "Runs in your own environment" : hosting !== "any" && x.where.includes("p") ? "Can stay inside your cloud boundary" : x.kind === "open source" ? "Open source, no licence fee" : x.kind === "managed" ? "Quickest to start" : "Fits clouds you may already use",
+        why: !x.where.includes("a") && hosting === "any" ? "Runs in your own environment" : hosting !== "any" && x.where.includes("p") ? "Can stay inside your cloud boundary" : x.kind === "open source" ? "Open source, no licence fee" : x.kind === "source available" ? "Source is available; check the licence terms" : x.kind === "managed" ? "Quickest to start" : "Fits clouds you may already use",
       })),
     });
   }

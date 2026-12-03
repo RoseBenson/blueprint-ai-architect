@@ -1,0 +1,12 @@
+import { CAUTION, CAUTION_TITLE, REVIEWED, type CautionArea } from "../kb/caution";
+import type { Mode } from "../kb/types";
+
+/** A visible "take this with caution" note. Shown on every part of the plan that people might act on. */
+export default function Caution({ area, mode, dated = false }: { area: CautionArea; mode: Mode; dated?: boolean }) {
+  return (
+    <aside className="caution" role="note" aria-label={CAUTION_TITLE}>
+      <strong>{CAUTION_TITLE}.</strong> {CAUTION[area][mode]}
+      {dated && <span className="when"> Rules and product facts last checked {REVIEWED}.</span>}
+    </aside>
+  );
+}

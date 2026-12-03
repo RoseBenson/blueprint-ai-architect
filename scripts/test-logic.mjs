@@ -12,7 +12,7 @@ const out = join(dir, "logic.mjs");
 await build({
   stdin: {
     contents: 'export * from "./src/ai";' + ["plan", "cost", "diagram", "doc", "ask", "format", "compare", "compliance", "value", "readiness", "security", "evalplan", "vendors", "sequence", "iac", "deck", "share"].map((m) => `export * from "./src/engine/${m}";`).join("") +
-      ["archetypes", "components", "questions", "risks", "topics", "examples", "types", "industries", "readiness", "vendors"].map((m) => `export * from "./src/kb/${m}";`).join(""),
+      ["archetypes", "components", "questions", "risks", "topics", "examples", "types", "industries", "readiness", "vendors", "caution"].map((m) => `export * from "./src/kb/${m}";`).join(""),
     resolveDir: root, loader: "ts",
   },
   bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "error",
@@ -633,6 +633,83 @@ test("the proposal document carries every new section and stays safe to open", (
   assert.ok(!html.includes("<script>x"), "names are escaped");
   assert.ok(!/<script/i.test(html), "the proposal page has no scripts");
   for (const e of g.EXAMPLES) { const m = g.toMarkdown(g.buildDoc(g.buildPlan(e.profile), "plain")); assert.ok(!m.includes("undefined") && !m.includes("NaN"), e.id); }
+});
+
+test("sector rules say where they apply and how well they were checked", () => {
+  const both = (x, w) => { assert.ok(x.plain && x.plain.length > 20, w + " plain"); assert.ok(x.tech && x.tech.length > 20, w + " tech"); };
+  let count = 0;
+  for (const ind of g.INDUSTRIES) for (const r of ind.regs) {
+    count++;
+    both(r.scope, r.id); both(r.actions, r.id);
+    assert.ok(r.where.length >= 2, r.id + " says where it applies");
+    assert.ok(["primary", "secondary", "memory"].includes(r.verified), r.id + " confidence");
+    assert.ok(r.sources.every((u) => /^https:\/\//.test(u)), r.id + " sources are links");
+    if (r.verified !== "memory") assert.ok(r.sources.length > 0, r.id + " claims a check but cites nothing");
+    if (r.watch) assert.ok(r.watch.length > 20, r.id);
+  }
+  assert.ok(count >= 20);
+  const all = JSON.stringify(g.INDUSTRIES) + JSON.stringify(g.RISKS.map((x) => [x.why, x.fix]));
+  assert.ok(!all.includes("usually regulated as a medical device"), "device wording is hedged");
+  assert.ok(!all.includes("Regulators expect every model"), "model-risk wording is proportionate");
+  const mr = g.INDUSTRIES.find((i) => i.id === "finance").regs.find((r) => r.id === "model-risk");
+  assert.ok(mr.name.includes("SR 26-2") && mr.name.includes("SR 11-7"), "the US model-risk guidance replacement is named");
+  assert.ok(/^\d+ \w+ \d{4}$/.test(g.REGS_REVIEWED), "a review date is shown");
+});
+
+test("EU AI Act text reflects the 2026 changes and keeps provider and deployer duties apart", () => {
+  const plan = g.buildPlan({ ...ex("coding"), industry: "finance", goals: ["predict"], users: "customers", stakes: "high" });
+  const c = g.assessCompliance(plan);
+  assert.ok(c.timing.plain.includes("2027") && c.timing.tech.includes("2 Dec 2027") && c.timing.tech.includes("2 Aug 2028"));
+  assert.ok(c.roles.plain.includes("provider") && c.roles.plain.includes("Check this with a lawyer"));
+  const text = JSON.stringify(c.obligations);
+  assert.ok(text.includes("take measures") || text.includes("Take steps"), "AI literacy is the softened duty");
+  assert.ok(text.includes("Article 27") && text.includes("public bodies"), "rights assessment is not for everyone");
+  assert.ok(text.includes("Article 26") && text.includes("Articles 72 and 73"), "provider and deployer duties are named");
+  const gen = g.assessCompliance(g.buildPlan({ ...ex("coding"), industry: "general", goals: ["generate"], users: "customers", stakes: "low" }));
+  const genText = JSON.stringify(gen.obligations);
+  assert.ok(genText.includes("Article 50(2)") && genText.includes("Article 50(4)"), "marking and disclosure are separate duties");
+  assert.ok(c.prohibited.tech.includes("2 December 2026"), "the new ban is listed");
+  const mach = g.assessCompliance(g.buildPlan({ ...ex("coding"), industry: "manufacturing", goals: ["vision"], integration: "actions", stakes: "high" }));
+  assert.ok(JSON.stringify(mach.reasons).includes("Machinery Regulation"), "machinery goes through its own regulation");
+  assert.ok(!JSON.stringify(mach.reasons).includes("high-risk via the product-legislation route"));
+});
+
+test("every part of the plan and every export carries a caution", () => {
+  for (const area of ["overview", "cost", "value", "compliance", "security", "readiness", "build", "ai"]) { assert.ok(g.CAUTION[area].plain.length > 40 && g.CAUTION[area].tech.length > 40, area); }
+  assert.equal(g.CAUTION_TITLE, "Take with caution");
+  const plan = planOf("coding");
+  const md = g.toMarkdown(g.buildDoc(plan, "plain", new Date("2026-12-01"), { value: {}, ready: Object.fromEntries(g.STATEMENTS.map((s) => [s.id, 2])), cloud: "aws" }));
+  assert.ok((md.match(/Take with caution/g) || []).length >= 6, "the proposal repeats the caution where people act on it");
+  assert.ok(md.includes("Rules last checked") && md.includes("Rules and product facts were last checked"));
+  const deck = g.toDeckHtml(plan, "plain", "<svg></svg>", {}, new Date("2026-12-01"));
+  assert.ok((deck.match(/Take with caution/g) || []).length >= 3, "slides carry it too");
+  assert.ok(g.CAUTION.value.plain.includes("illustrative") && g.CAUTION.build.tech.includes("illustrative"));
+});
+
+test("evaluation plan is honest about small samples and the OWASP edition is labelled", () => {
+  assert.equal(g.marginOfError(100), 9.8);
+  assert.ok(g.marginOfError(400) < g.marginOfError(100));
+  const ep = g.buildEvalPlan(planOf("coding"));
+  assert.ok(ep.caution.plain.includes(String(ep.marginPoints)) && ep.caution.tech.includes("not standards"));
+  assert.ok(ep.note.plain.includes("illustrative") && ep.note.tech.includes("not industry standards"));
+  assert.ok(ep.labelling.tech.includes("rule of thumb"));
+  assert.ok(g.OWASP_EDITION.includes("2025") && g.OWASP_EDITION.includes("2026"));
+  const tm = g.buildThreatModel(g.buildPlan({ ...ex("coding"), integration: "actions" }));
+  assert.ok(tm.notes.some((n) => n.tech.includes("2025")), "the edition is noted in the model");
+  assert.ok(tm.notes.some((n) => n.tech.includes("Agentic")), "agent designs are pointed at the agentic list");
+});
+
+test("vendor list flags changes and the Azure container uses the current argument", () => {
+  const all = g.VENDOR_CATEGORIES.flatMap((c) => c.products);
+  assert.ok(all.filter((p) => p.caveat).length >= 15, "changed products carry a caveat");
+  assert.ok(!all.some((p) => p.name.includes("Azure AI Foundry")), "the old Foundry name is gone");
+  assert.equal(all.find((p) => p.name.startsWith("Arize Phoenix")).kind, "source available");
+  assert.ok(all.find((p) => p.name === "MinIO").caveat.includes("archived"));
+  assert.ok(g.VENDORS_NOTE.includes("Confirm each one yourself"));
+  const az = g.toTerraform(planOf("invoices"), "azure");
+  assert.ok(az.includes("storage_account_id") && !az.includes("storage_account_name"), "removed argument is not used");
+  assert.ok(az.includes('version = "~> 5.0"') && az.includes("subscription_id"));
+  assert.ok(g.toTerraform(planOf("invoices"), "gcp").includes("trimsuffix"), "service account names cannot end in a hyphen");
 });
 
 test("hundreds of random interviews all produce a complete, finite plan", () => {

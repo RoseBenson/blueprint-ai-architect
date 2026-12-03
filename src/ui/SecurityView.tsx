@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Plan } from "../engine/plan";
-import { buildThreatModel } from "../engine/security";
+import { OWASP_EDITION, buildThreatModel } from "../engine/security";
 import type { Level, Mode } from "../kb/types";
 import { Pill } from "./Overview";
 
@@ -24,6 +24,7 @@ export default function SecurityView({ plan, mode }: { plan: Plan; mode: Mode })
         <section className="card">
           <h2 className="h">Threats specific to AI (OWASP Top 10 for language-model applications)</h2>
           <p className="fine">The ones that apply to your design, worst first.</p>
+          <p className="note">{OWASP_EDITION}</p>
           <div className="risks">
             {keep(tm.owasp).map((t) => (
               <article key={t.id} className={"card risk " + t.level}>

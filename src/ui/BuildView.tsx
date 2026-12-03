@@ -6,7 +6,7 @@ import type { Plan } from "../engine/plan";
 import { buildSequence, toMermaidSequence, type Sequence } from "../engine/sequence";
 import { buildShortlist, hostingNote } from "../engine/vendors";
 import type { Mode } from "../kb/types";
-import { VENDORS_REVIEWED } from "../kb/vendors";
+import { VENDORS_NOTE, VENDORS_REVIEWED } from "../kb/vendors";
 import { copyText, download } from "../export";
 import { store, useStore } from "../store";
 
@@ -90,6 +90,7 @@ export default function BuildView({ plan, mode }: { plan: Plan; mode: Mode }) {
         <h3>How often</h3>
         <ul className="plain">{ep.cadence.map((x, i) => <li key={i}>{x[mode]}</li>)}</ul>
         <p className="fine">{ep.labelling[mode]}</p>
+        <p className="note"><strong>How much to trust the numbers.</strong> {ep.caution[mode]}</p>
       </section>
 
       <section className="card">
@@ -99,11 +100,11 @@ export default function BuildView({ plan, mode }: { plan: Plan; mode: Mode }) {
           {shortlist.filter((x) => x.products.length).map((x) => (
             <article key={x.part} className="vendor">
               <h3>{x.label}</h3>
-              <ul>{x.products.map((p) => <li key={p.name}><strong>{p.name}</strong> <span className={"tag " + p.kind.replace(" ", "-")}>{p.kind}</span><small>{p.note}. {p.why}.</small></li>)}</ul>
+              <ul>{x.products.map((p) => <li key={p.name}><strong>{p.name}</strong> <span className={"tag " + p.kind.replace(" ", "-")}>{p.kind}</span><small>{p.note}. {p.why}.</small>{p.caveat && <small className="cav">Check: {p.caveat}</small>}</li>)}</ul>
             </article>
           ))}
         </div>
-        <p className="note">Examples only, last reviewed {VENDORS_REVIEWED}. Products, prices and data terms change quickly. Check what is current, and test two or three options on your own examples before choosing.</p>
+        <p className="note">Examples only, last reviewed {VENDORS_REVIEWED}. Products, prices and data terms change quickly. Check what is current, and test two or three options on your own examples before choosing. {VENDORS_NOTE}</p>
       </section>
 
       <section className="card">
@@ -114,7 +115,7 @@ export default function BuildView({ plan, mode }: { plan: Plan; mode: Mode }) {
             </div>
           </div>
         </div>
-        <p className="note"><strong>A skeleton, not a finished deployment.</strong> It covers the plain cloud resources (storage, queues, logging, model access). Review names, networking, encryption and permissions against your own standards, and run <code>terraform validate</code> before use.</p>
+        <p className="note"><strong>A skeleton, not a finished deployment.</strong> It covers the plain cloud resources (storage, queues, logging, model access). Review names, networking, encryption and permissions against your own standards, and run <code>terraform validate</code> before use. It was written from the providers' documentation for releases current in December 2026 (AWS 6, Azure 5, Google 8) and has not been run through <code>terraform validate</code> here, so expect small fixes.</p>
         <div className="toolbar">
           <button className="btn primary" onClick={() => { download(`${name}-${cloud}.tf`, tf, "text/plain"); flash("Saved"); }}>Download .tf</button>
           <button className="btn" onClick={async () => flash((await copyText(tf)) ? "Copied" : "Could not copy")}>Copy</button>

@@ -313,3 +313,17 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; ba
 .ai .stack.tight, .stack.tight { gap: 10px; }
 .err { color: #fca5a5; font-size: 14px; }
 .ai-text { white-space: pre-wrap; background: #0b1626; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 14.5px; line-height: 1.55; }
+
+/* Caution labelling */
+.caution { border: 1px solid #8a6d1f; background: #241d07; color: #f3e2a0; border-radius: 10px; padding: 10px 14px; font-size: 13.5px; line-height: 1.5; margin-bottom: 14px; }
+.caution strong { color: #ffd24d; }
+.caution .when { color: #cdb870; }
+.reg-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.reg .watch { font-size: 13px; color: #f3e2a0; border-left: 3px solid #8a6d1f; padding-left: 10px; margin: 8px 0 0; }
+.reg .srcs { font-size: 12px; margin-top: 6px; color: var(--muted); }
+.reg .srcs a { color: #7dd3fc; margin-right: 10px; word-break: break-all; }
+.tag.conf-primary { color: #86efac; border-color: #2d6a4f; } .tag.conf-secondary { color: #fcd34d; border-color: #8a6d1f; } .tag.conf-memory { color: #fca5a5; border-color: #7f1d1d; }
+.tag.source-available { color: #fcd34d; border-color: #8a6d1f; }
+.vendor .cav { display: block; color: #f3e2a0; font-size: 12.5px; margin-top: 2px; }
+.timing { margin-top: 10px; }
+@media print { .caution { background: #fff7d6; color: #5a4600; border-color: #c9a227; } .caution strong { color: #7a5b00; } }

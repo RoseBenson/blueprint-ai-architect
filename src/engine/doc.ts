@@ -2,6 +2,8 @@ import { toMermaid } from "./diagram";
 import { assessCompliance } from "./compliance";
 import { buildEvalPlan } from "./evalplan";
 import { assessReadiness } from "./readiness";
+import { CAUTION, CAUTION_TITLE, CONFIDENCE_LABEL, REVIEWED } from "../kb/caution";
+import { VENDORS_NOTE } from "../kb/vendors";
 import { buildThreatModel } from "./security";
 import { buildSequence, toMermaidSequence } from "./sequence";
 import { emptyExtras, type Extras } from "./share";
@@ -37,6 +39,7 @@ export function buildDoc(plan: Plan, mode: Mode, date = new Date(), extras: Extr
   const highRisks = plan.risks.filter((r) => r.level === "high").length;
   b.push({ t: "h1", text: p.name });
   b.push({ t: "note", text: `AI solution architecture proposal. Prepared ${date.toISOString().slice(0, 10)}. Written for ${mode === "plain" ? "business readers" : "technical readers"}.` });
+  b.push({ t: "note", text: `${CAUTION_TITLE}. ${CAUTION.overview[mode]}` });
 
   b.push({ t: "h2", text: "Summary" });
   if (p.summary) b.push({ t: "p", text: p.summary });
@@ -93,6 +96,7 @@ export function buildDoc(plan: Plan, mode: Mode, date = new Date(), extras: Extr
     ["Net over three years", ...val.scenarios.map((s) => (s.threeYear < 0 ? "-" : "") + usd(s.threeYear))],
   ] });
   b.push({ t: "note", text: val.lossDriven ? "This kind of system usually pays back through avoided losses or extra sales rather than saved time. The benefit shown uses cautious defaults and should be replaced with your own figures." : "The benefit is based on editable assumptions about how many tasks it handles, how much time each saves and what that time costs. Replace the defaults with your own measurements." });
+  b.push({ t: "note", text: `${CAUTION_TITLE}. ${CAUTION.value[mode]}` });
 
   b.push({ t: "h2", text: "Risks and how to handle them" });
   b.push({ t: "table", head: ["Level", "Risk", "Why it matters", "What to do"], rows: plan.risks.map((r) => [LEVEL[r.level], r.title, r.why[mode], r.fix[mode]]) });
@@ -103,23 +107,25 @@ export function buildDoc(plan: Plan, mode: Mode, date = new Date(), extras: Extr
   b.push({ t: "p", text: `Likely EU AI Act category: ${tierName}.` });
   b.push({ t: "ul", items: comp.reasons.map((r) => `${r.certainty === "likely" ? "Likely" : "Possible"}: ${r.text[mode]}`) });
   b.push({ t: "p", text: comp.roles[mode] });
+  b.push({ t: "p", text: comp.timing[mode] });
   b.push({ t: "p", text: comp.prohibited[mode] });
   b.push({ t: "table", head: ["What the category requires", "In practice"], rows: comp.obligations.map((o) => [o.title, o.text[mode]]) });
   if (comp.regs.length) {
     b.push({ t: "h3", text: `Sector rules: ${ind.label}` });
-    b.push({ t: "table", head: ["Rule", "Why it applies", "What to do"], rows: comp.regs.map((r) => [r.name, r.scope[mode], r.actions[mode]]) });
+    b.push({ t: "table", head: ["Rule", "Why it applies", "What to do", "Where it applies and how well it was checked"], rows: comp.regs.map((r) => [r.name, r.scope[mode], r.actions[mode], `${r.where}. ${CONFIDENCE_LABEL[r.verified]}.${r.watch ? ` Check: ${r.watch}` : ""}`]) });
   }
   b.push({ t: "h3", text: "Frameworks and standards" });
   b.push({ t: "table", head: ["Framework", "Need", "Control", "Status in this design"], rows: comp.frameworks.flatMap((f) => f.controls.map((c) => [f.name, f.need, `${c.ref}: ${c.text[mode]}`, c.status === "design" ? "Covered by a part of the design" : c.status === "add" ? "Add the part" : "Organisational action"])) });
   b.push({ t: "h3", text: "Before launch" });
   b.push({ t: "table", head: ["Action", "Status", "What it means"], rows: comp.checklist.map((c) => [c.title, c.status === "in design" ? "In the design" : "To do", c.text[mode]]) });
-  b.push({ t: "note", text: "This section is guidance drawn from a rule-based tool. It is not legal advice, and laws and application dates change. Confirm with your legal and compliance advisers." });
+  b.push({ t: "note", text: `${CAUTION_TITLE}. ${CAUTION.compliance[mode]} Rules last checked ${REVIEWED}.` });
 
   const tm = buildThreatModel(plan);
   b.push({ t: "h2", text: "Security threat model" });
   if (tm.owasp.length) b.push({ t: "table", head: ["Level", "Threat", "Why it matters", "What to do"], rows: tm.owasp.map((t) => [LEVEL[t.level], `${t.code} ${t.title}`, t.why[mode], t.fix[mode]]) });
   b.push({ t: "table", head: ["Level", "Where", "Kind", "Threat", "What to do"], rows: tm.stride.map((r) => [LEVEL[r.level], r.element, r.kind, r.threat[mode], r.fix[mode]]) });
   for (const n of tm.notes) b.push({ t: "note", text: n[mode] });
+  b.push({ t: "note", text: `${CAUTION_TITLE}. ${CAUTION.security[mode]}` });
 
   const ep = buildEvalPlan(plan);
   b.push({ t: "h2", text: "Evaluation plan" });
@@ -131,6 +137,7 @@ export function buildDoc(plan: Plan, mode: Mode, date = new Date(), extras: Extr
   b.push({ t: "ul", items: ep.cadence.map((g) => g[mode]) });
   b.push({ t: "p", text: ep.labelling[mode] });
   b.push({ t: "note", text: ep.note[mode] });
+  b.push({ t: "note", text: ep.caution[mode] });
 
   const seq = buildSequence(plan);
   b.push({ t: "h2", text: "How one request moves through the system" });
@@ -141,12 +148,14 @@ export function buildDoc(plan: Plan, mode: Mode, date = new Date(), extras: Extr
   b.push({ t: "h2", text: "Example products to evaluate" });
   b.push({ t: "p", text: hostingNote(plan)[mode] });
   b.push({ t: "table", head: ["Part", "Examples to look at"], rows: short.filter((s) => s.products.length).map((s) => [s.label, s.products.map((x) => x.name).join("; ")]) });
-  b.push({ t: "note", text: `Examples only, last reviewed ${VENDORS_REVIEWED}. Products and terms change quickly: check current capabilities, pricing and data terms, and run your own test set before choosing.` });
+  b.push({ t: "note", text: `Examples only, last reviewed ${VENDORS_REVIEWED}. Products and terms change quickly: check current capabilities, pricing and data terms, and run your own test set before choosing. ${VENDORS_NOTE}` });
+  b.push({ t: "note", text: `${CAUTION_TITLE}. ${CAUTION.build[mode]}` });
 
   const ready = assessReadiness(extras.ready, plan);
   if (ready.verdict) {
     b.push({ t: "h2", text: "Readiness" });
     b.push({ t: "p", text: `${ready.verdict.title}. ${ready.verdict.text[mode]}` });
+    b.push({ t: "note", text: `${CAUTION_TITLE}. ${CAUTION.readiness[mode]}` });
     b.push({ t: "table", head: ["Area", "Score"], rows: ready.dims.map((x) => [x.label, x.pct === null ? "Not answered" : `${x.pct}%`]) });
     if (ready.actions.length) b.push({ t: "ul", items: ready.actions.map((a) => `${a.dim}: ${a.fix[mode]}`) });
   }
@@ -167,7 +176,7 @@ export function buildDoc(plan: Plan, mode: Mode, date = new Date(), extras: Extr
   b.push({ t: "ul", items: plan.archetypes.flatMap((a) => a.pitfalls.map((x) => `${a.name}: ${x[mode]}`)) });
 
   b.push({ t: "h2", text: "About this document" });
-  b.push({ t: "p", text: "This proposal was generated by a rule-based architecture tool from the answers above. It encodes widely used practice, but it does not know your organisation. Treat it as a well-structured starting point for discussion, validate the estimates with your suppliers, and have legal, security and compliance specialists review anything that handles personal or regulated data. It is not legal advice." });
+  b.push({ t: "p", text: "This proposal was generated by a rule-based architecture tool from the answers above. It encodes widely used practice, but it does not know your organisation. Treat it as a well-structured starting point for discussion, validate the estimates with your suppliers, and have legal, security and compliance specialists review anything that handles personal or regulated data. It is not legal advice. Rules and product facts were last checked " + REVIEWED + "; anything that has changed since is not reflected here." });
   return b;
 }
 

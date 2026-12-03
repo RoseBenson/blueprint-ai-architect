@@ -52,8 +52,19 @@ scripts/       tests for the knowledge base and engine
 Adding knowledge does not need screen changes. Add a part to `components.ts`, a risk to `risks.ts`, a sector to `industries.ts` or a guide to `topics.ts`,
 and the tests check that everything links up and reads well for both audiences.
 
-Two things go stale and need an owner: the example products in `src/kb/vendors.ts` (marked with a review date) and the regulatory text in `src/kb/industries.ts`
-and `src/engine/compliance.ts`. Have someone with sector and compliance experience review them before anyone relies on them.
+## Accuracy, and how far to trust it
+
+Blueprint is guidance, not advice. Every part of the plan that people might act on carries a visible "Take with caution" note, and so do the proposal and the slides.
+
+On 3 December 2026 the regulatory text, standards, security references, evaluation guidance and product facts were checked against public sources, and several things were corrected (for example the EU AI Act's postponed dates, the US model-risk guidance that replaced SR 11-7, product renames and licence changes, and one Terraform argument that no longer exists). What that check could and could not do:
+
+- Each sector rule shows where it applies, a "check this" note for anything recently changed or pending, how well it could be checked (official page, summaries only, or not re-checked), and its source links.
+- Several legal texts (EUR-Lex, ISO standards) could not be read directly, so some wording rests on law-firm and news summaries. Those are marked "summaries only".
+- Numeric targets in the evaluation plan, and the defaults in the business case (realisation, ramp-up, scenario ranges), are illustrative starting points, not standards.
+- Not every product in the example list was individually re-checked. The Terraform was written from provider documentation and has not been run through `terraform validate`.
+- A qualified person should still review the sector, legal, security and cost content before anyone relies on it.
+
+Three things go stale and need an owner: the example products in `src/kb/vendors.ts`, the regulatory text in `src/kb/industries.ts` and `src/engine/compliance.ts` (the review dates are `VENDORS_REVIEWED` and `REGS_REVIEWED`), and the cautions in `src/kb/caution.ts`. When you re-check them, update the dates.
 
 ## Run it
 
