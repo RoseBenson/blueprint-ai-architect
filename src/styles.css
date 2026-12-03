@@ -327,3 +327,16 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; ba
 .vendor .cav { display: block; color: #f3e2a0; font-size: 12.5px; margin-top: 2px; }
 .timing { margin-top: 10px; }
 @media print { .caution { background: #fff7d6; color: #5a4600; border-color: #c9a227; } .caution strong { color: #7a5b00; } }
+
+/* register, sign-off and branding */
+.register th, .register td { vertical-align: top; }
+.register input, .register select { width: 100%; min-width: 120px; }
+.logo-prev { max-height: 40px; max-width: 140px; background: #fff; border-radius: 6px; padding: 4px; object-fit: contain; }
+.review-card .between { gap: 12px; align-items: flex-start; }
+.review-form { margin-top: 10px; }
+.review-form textarea { width: 100%; }
+.nav button { white-space: nowrap; flex: 0 0 auto; }
+.register th { text-align: left; }
+.register th, .register td { padding: 8px 10px; }
+.tiles.compact { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.field input[type=color] { padding: 4px; height: 46px; width: 100%; cursor: pointer; }

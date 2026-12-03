@@ -18,7 +18,11 @@ type leaves your computer. (There is one optional exception, described under "Op
 - **Security threat model.** The OWASP Top 10 for language-model applications and a STRIDE table, filtered to your design.
 - **Build pack.** A request-flow (sequence) diagram, an evaluation plan with test-set sizes, targets and release gates, example products filtered by your hosting rules, and a starter Terraform skeleton for AWS, Azure or Google Cloud.
 - **A phased roadmap.** Discover, prove it, pilot, harden, scale, with durations shaped by your timeline and team and an exit test for each phase.
-- **A proposal to share.** One formatted document: download as HTML or Markdown, or print to PDF. A slide deck for a steering committee downloads as one self-contained HTML file (arrow keys to move, print for a PDF).
+- **A proposal to share.** One formatted document: download as Word (.docx), HTML or Markdown, or print to PDF. A slide deck for a steering committee downloads as PowerPoint (.pptx) or as one self-contained HTML file (arrow keys to move, print for a PDF). The Word and PowerPoint files are real files with proper headings, tables and the architecture diagram, written without any library.
+- **Your branding.** Set an organisation name, accent colour, footer and logo once (My plans). They are applied to the HTML proposal, the HTML slides, and the Word and PowerPoint files. Branding stays in your browser and in the backup file, and is deliberately not put into share links.
+- **AI system register.** One list of every saved plan with its owner, status, likely EU AI Act category, next review date and sign-off progress. Owner, status and review date can be edited in the list. Download it as Excel or CSV for an audit or a governance meeting.
+- **Review and sign-off.** Each plan has a Sign-off tab where named people record a review for each area that applies (technical, security, legal, privacy, business owner, plus clinical, model risk or safety by sector): name, role, date, outcome and comment. A sign-off covers the plan as it was: if the answers or cost assumptions change afterwards, it is marked out of date. Sign-offs appear in the proposal and the slides.
+- **Freshness checks.** The app warns when the regulatory and product content is more than 90 days old. A scheduled GitHub Action (`.github/workflows/freshness.yml`) also checks the review dates and every source link, and reports stale content and dead links.
 - **Teamwork without a server.** Copy a share link that carries the whole plan in the address, keep version history for saved plans (restore or compare with current), start a project from a saved plan, and set organisation defaults that fill in every new project.
 - **Ask the architect.** A library of 41 short guides on choosing, building and running AI, searchable, with a chat that answers from your own plan when the question is about it.
 - **Plain English or Technical.** One switch changes the wording everywhere, including the exported document.
@@ -46,7 +50,7 @@ src/engine/    the logic: scoring, decisions, cost, value, compliance, security,
 src/ai.ts      the optional AI layer (disabled until a key is added)
 src/ui/        the screens
 src/store.ts   app state, saved in the browser (localStorage)
-scripts/       tests for the knowledge base and engine
+scripts/       tests for the knowledge base and engine, and the freshness check (`npm run check:freshness`)
 ```
 
 Adding knowledge does not need screen changes. Add a part to `components.ts`, a risk to `risks.ts`, a sector to `industries.ts` or a guide to `topics.ts`,
@@ -65,6 +69,13 @@ On 3 December 2026 the regulatory text, standards, security references, evaluati
 - A qualified person should still review the sector, legal, security and cost content before anyone relies on it.
 
 Three things go stale and need an owner: the example products in `src/kb/vendors.ts`, the regulatory text in `src/kb/industries.ts` and `src/engine/compliance.ts` (the review dates are `VENDORS_REVIEWED` and `REGS_REVIEWED`), and the cautions in `src/kb/caution.ts`. When you re-check them, update the dates.
+
+### What the register and sign-off are not
+
+- Sign-offs are notes typed into the browser. There are no accounts, no login and no tamper protection, and anyone who holds a backup file or a share link can change them. They are a lightweight record, not an electronic signature or an audit trail. Use your own approval system where a formal record is required.
+- The register covers only the plans saved in this browser (and anything restored from a backup). It does not collect plans from other people's browsers. Sharing it across a team means passing the backup file or the exported Excel file around; a shared register would need a server, which this app deliberately does not have.
+- The sign-off fingerprint covers the answers and the cost assumptions. It does not cover wording changes made when the rules and product content are updated.
+- The Word and PowerPoint files were opened and rendered in Microsoft Word, PowerPoint and Excel during development. They have not been tried in LibreOffice, Keynote, Google Docs or Google Slides, so layout there may differ.
 
 ## Run it
 

@@ -1,0 +1,41 @@
+name: Content freshness
+
+on:
+  schedule:
+    - cron: '0 7 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Check content freshness
+        id: check
+        run: node scripts/check-freshness.mjs
+      - name: Open, update or close the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROBLEMS: ${{ steps.check.outputs.problems }}
+        run: |
+          gh label create content-freshness --color FBCA04 --description "Sector rules, product facts or source links need re-checking" || true
+          existing=$(gh issue list --label content-freshness --state open --json number --jq '.[0].number // empty')
+          if [ "$PROBLEMS" = "true" ]; then
+            if [ -n "$existing" ]; then
+              gh issue edit "$existing" --body-file freshness-report.md
+            else
+              gh issue create --title "Content needs re-checking" --label content-freshness --body-file freshness-report.md
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Everything is current as of this check. Closing."
+            gh issue close "$existing"
+          fi

@@ -1,19 +1,22 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { answer } from "./engine/ask";
 import { buildPlan, type Plan } from "./engine/plan";
+import { cleanBrand, emptyBrand, type Brand } from "./engine/brand";
 import { cleanExtras, codeFromHash, decodeShare, emptyExtras, type Extras } from "./engine/share";
+import { buildPlan as planFor } from "./engine/plan";
+import { fingerprint, today, type Gov, type Outcome, type Review, type ReviewArea } from "./engine/governance";
 import type { Cloud } from "./engine/iac";
 import type { ValueInputs } from "./engine/value";
 import { QUESTIONS, normalizeProfile } from "./kb/questions";
 import type { CostAssumptions, Mode, Profile } from "./kb/types";
 
-export type View = "plan" | "ask" | "library" | "plans";
+export type View = "plan" | "ask" | "library" | "plans" | "register";
 export type Stage = "home" | "interview" | "results";
-export type ResultTab = "overview" | "architecture" | "cost" | "value" | "risks" | "compliance" | "security" | "readiness" | "roadmap" | "build" | "document";
+export type ResultTab = "overview" | "architecture" | "cost" | "value" | "risks" | "compliance" | "security" | "readiness" | "review" | "roadmap" | "build" | "document";
 export const RESULT_TABS: { id: ResultTab; label: string }[] = [
   { id: "overview", label: "Overview" }, { id: "architecture", label: "Architecture" }, { id: "cost", label: "Cost" }, { id: "value", label: "Value" },
   { id: "risks", label: "Risks" }, { id: "compliance", label: "Compliance" }, { id: "security", label: "Security" }, { id: "readiness", label: "Readiness" },
-  { id: "roadmap", label: "Roadmap" }, { id: "build", label: "Build" }, { id: "document", label: "Document" },
+  { id: "review", label: "Sign-off" }, { id: "roadmap", label: "Roadmap" }, { id: "build", label: "Build" }, { id: "document", label: "Document" },
 ];
 
 /** An earlier saved state of a plan, kept so changes can be undone or compared. */
@@ -31,6 +34,8 @@ export interface State {
   extras: Extras;
   /** Answers filled in automatically for every new project, such as the sector or hosting rules of your organisation. */
   orgDefaults: Partial<Profile>;
+  /** Branding for the proposal, slides and Word and PowerPoint files. */
+  brand: Brand;
   tab: ResultTab;
   chat: ChatMsg[];
   saved: Saved[];
@@ -42,7 +47,7 @@ const KEY = "ai-architect-v1";
 export const STEPS = QUESTIONS.length + 1; // the project details come first
 const MAX_HISTORY = 10;
 
-const fresh = (): State => ({ mode: "plain", view: "plan", stage: "home", step: 0, profile: {}, overrides: {}, extras: emptyExtras(), orgDefaults: {}, tab: "overview", chat: [], saved: [], currentId: null, library: null });
+const fresh = (): State => ({ mode: "plain", view: "plan", stage: "home", step: 0, profile: {}, overrides: {}, extras: emptyExtras(), orgDefaults: {}, brand: emptyBrand(), tab: "overview", chat: [], saved: [], currentId: null, library: null });
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const newId = () => Math.random().toString(36).slice(2, 10);
@@ -83,13 +88,14 @@ export function parseState(raw: string | null): State {
   try { o = JSON.parse(raw); } catch { return s; }
   if (!isObj(o)) return s;
   if (o.mode === "plain" || o.mode === "tech") s.mode = o.mode;
-  if (o.view === "plan" || o.view === "ask" || o.view === "library" || o.view === "plans") s.view = o.view;
+  if (o.view === "plan" || o.view === "ask" || o.view === "library" || o.view === "plans" || o.view === "register") s.view = o.view;
   if (o.stage === "home" || o.stage === "interview" || o.stage === "results") s.stage = o.stage;
   if (typeof o.step === "number" && o.step >= 0 && o.step < STEPS) s.step = Math.floor(o.step);
   if (isObj(o.profile)) s.profile = o.profile as Partial<Profile>;
   if (isObj(o.overrides)) s.overrides = o.overrides as Partial<CostAssumptions>;
   s.extras = cleanExtras(o.extras);
   s.orgDefaults = cleanDefaults(o.orgDefaults);
+  s.brand = cleanBrand(o.brand);
   if (RESULT_TABS.some((t) => t.id === o.tab)) s.tab = o.tab as ResultTab;
   if (Array.isArray(o.chat)) s.chat = o.chat.filter((m): m is ChatMsg => isObj(m) && typeof m.text === "string" && (m.role === "user" || m.role === "architect") && typeof m.id === "number").slice(-60);
   if (Array.isArray(o.saved)) s.saved = o.saved.map(cleanSaved).filter((x): x is Saved => !!x).slice(0, 100);
@@ -147,6 +153,32 @@ export const store = {
   clearReady: () => upd({ extras: { ...state.extras, ready: {} } }),
   setCloud: (cloud: Cloud) => upd({ extras: { ...state.extras, cloud } }),
   setOrgDefaults: (orgDefaults: Partial<Profile>) => upd({ orgDefaults: cleanDefaults(orgDefaults) }),
+  setBrand: (brand: Partial<Brand>) => upd({ brand: cleanBrand({ ...state.brand, ...brand }) }),
+  getBrand: () => state.brand,
+
+  /** Register details and sign-offs are kept with a saved plan straight away, so the register is always up to date. */
+  setGov(patch: Partial<Gov>) {
+    const gov = { ...state.extras.gov, ...patch };
+    const extras = { ...state.extras, gov };
+    upd({ extras, saved: state.saved.map((x) => (x.id === state.currentId ? { ...x, extras: { ...x.extras, gov } } : x)) });
+  },
+  /** Records a review for the plan as it is now. Replaces the earlier record for that area. */
+  addReview(r: { area: ReviewArea; name: string; role: string; outcome: Outcome; comment: string; date?: string }) {
+    const fp = fingerprint(planFor(state.profile, state.overrides));
+    const review: Review = { area: r.area, name: r.name.trim().slice(0, 80), role: r.role.trim().slice(0, 80), date: r.date ?? today(), outcome: r.outcome, comment: r.comment.trim().slice(0, 500), fingerprint: fp };
+    const reviews = [review, ...state.extras.reviews.filter((x) => x.area !== r.area)];
+    upd({ extras: { ...state.extras, reviews }, saved: state.saved.map((x) => (x.id === state.currentId ? { ...x, extras: { ...x.extras, reviews } } : x)) });
+  },
+  removeReview(area: ReviewArea) {
+    const reviews = state.extras.reviews.filter((x) => x.area !== area);
+    upd({ extras: { ...state.extras, reviews }, saved: state.saved.map((x) => (x.id === state.currentId ? { ...x, extras: { ...x.extras, reviews } } : x)) });
+  },
+  /** Edits the register entry of a saved plan from the register screen. */
+  setSavedGov(id: string, patch: Partial<Gov>) {
+    const next = state.saved.map((x) => (x.id === id ? { ...x, extras: { ...x.extras, gov: { ...x.extras.gov, ...patch } } } : x));
+    const gov = next.find((x) => x.id === id)?.extras.gov;
+    upd({ saved: next, extras: id === state.currentId && gov ? { ...state.extras, gov } : state.extras });
+  },
 
   /** Saves the plan. If it changed since the last save, the earlier state is kept in its history. */
   save() {
@@ -181,6 +213,8 @@ export const store = {
     const list = isObj(data) && Array.isArray(data.plans) ? data.plans : [];
     const ok = list.map(cleanSaved).filter((x): x is Saved => !!x);
     const defaults = isObj(data) ? cleanDefaults(data.orgDefaults) : {};
+    const brand = isObj(data) && isObj(data.brand) ? cleanBrand(data.brand) : null;
+    if (brand) upd({ brand });
     if (ok.length || Object.keys(defaults).length) upd({ saved: [...ok, ...state.saved.filter((s) => !ok.some((o) => o.id === s.id))].slice(0, 100), orgDefaults: Object.keys(defaults).length ? defaults : state.orgDefaults });
     return ok.length;
   },

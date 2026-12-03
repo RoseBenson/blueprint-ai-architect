@@ -43,3 +43,41 @@ export async function copyText(text: string): Promise<boolean> {
     return ok;
   }
 }
+
+/** The diagram as a PNG for Word and PowerPoint. The size comes from the SVG's own viewBox. */
+export async function svgToImg(svg: string): Promise<{ bytes: Uint8Array; w: number; h: number } | null> {
+  const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg);
+  if (!m) return null;
+  const w = Math.round(Number(m[1])), h = Math.round(Number(m[2]));
+  if (!(w > 0 && h > 0)) return null;
+  try {
+    const blob = await svgToPng(svg.includes("xmlns=") ? svg : svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'), w, h);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const dv = new DataView(bytes.buffer);
+    return { bytes, w: dv.getUint32(16), h: dv.getUint32(20) };
+  } catch { return null; }
+}
+
+/** Reads an image file and shrinks it to a PNG small enough to keep with the branding. */
+export function readLogo(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let max = 360;
+      for (;;) {
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.width * k));
+        c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext("2d")?.drawImage(img, 0, 0, c.width, c.height);
+        const out = c.toDataURL("image/png");
+        if (out.length <= 300_000 || max <= 60) { resolve(out); return; }
+        max = Math.round(max * 0.7);
+      }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file could not be read as an image.")); };
+    img.src = url;
+  });
+}

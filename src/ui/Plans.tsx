@@ -6,6 +6,7 @@ import { buildPlan } from "../engine/plan";
 import { money } from "../engine/format";
 import { QUESTIONS, normalizeProfile } from "../kb/questions";
 import type { Profile } from "../kb/types";
+import BrandCard from "./BrandCard";
 import Compare from "./Compare";
 
 const DEFAULT_FIELDS = ["industry", "hosting", "sensitivity", "stakes", "oversight", "team", "budget", "languages"] as const;
@@ -25,7 +26,7 @@ export default function Plans() {
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(-2)));
   if (comparing) return <Compare a={comparing[0]} b={comparing[1]} onClose={() => setComparing(null)} />;
 
-  const exportAll = () => download("ai-architect-plans.json", JSON.stringify({ app: "ai-architect", version: 2, plans: s.saved, orgDefaults: s.orgDefaults }, null, 2), "application/json");
+  const exportAll = () => download("ai-architect-plans.json", JSON.stringify({ app: "ai-architect", version: 3, plans: s.saved, orgDefaults: s.orgDefaults, brand: s.brand }, null, 2), "application/json");
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     const n = store.importSaved(await f.text());
@@ -101,6 +102,8 @@ export default function Plans() {
           <button className="btn" disabled={!paste.trim()} onClick={openPasted}>Open</button>
         </div>
       </section>
+
+      <BrandCard />
 
       <section className="card">
         <div className="between"><h2 className="h">Your organisation's defaults</h2>{Object.keys(s.orgDefaults).length > 0 && <button className="btn quiet" onClick={() => store.setOrgDefaults({})}>Clear all</button>}</div>

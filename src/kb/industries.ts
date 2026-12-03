@@ -78,7 +78,7 @@ export const INDUSTRIES: Industry[] = [
         scope: d("Notes and records must be kept, corrected and sometimes deleted according to the rules of your country or state. They differ widely.", "Retention, amendment and deletion of clinical records follow national or state law and guidance, which varies widely. HIPAA's six-year rule covers HIPAA documentation such as policies and training records. It is not a medical-record retention period. Health records often cannot simply be erased on request."),
         actions: d("Make sure AI-written text is clearly marked and is only added to the record after a clinician approves it. Check the retention rule for your country and record type before deciding how long outputs and logs are kept.", "Label provenance of generated content and require clinician attestation before write-back. Look up the retention schedule for your jurisdiction and record type before setting log and output retention."),
         where: "Varies by country and state", verified: "secondary",
-        sources: ["https://transform.england.nhs.uk/information-governance/guidance/records-management-code/", "https://www.law.cornell.edu/cfr/text/45/164.530"],
+        sources: ["https://digital.nhs.uk/data-and-information/information-governance/guidance/records-management-code-of-practice", "https://www.law.cornell.edu/cfr/text/45/164.530"],
       },
     ],
   },

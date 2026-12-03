@@ -1,11 +1,12 @@
 import { normalizeProfile } from "../kb/questions";
 import type { CostAssumptions, Profile } from "../kb/types";
+import { cleanGov, cleanReviews, emptyGov, type Gov, type Review } from "./governance";
 import type { Cloud } from "./iac";
 import type { ValueInputs } from "./value";
 
 /** The extras that belong to a plan but are not interview answers. */
-export interface Extras { value: Partial<ValueInputs>; ready: Record<string, number>; cloud: Cloud }
-export const emptyExtras = (): Extras => ({ value: {}, ready: {}, cloud: "aws" });
+export interface Extras { value: Partial<ValueInputs>; ready: Record<string, number>; cloud: Cloud; /** Register entry for this system. */ gov: Gov; /** Recorded reviews, one per area. */ reviews: Review[] }
+export const emptyExtras = (): Extras => ({ value: {}, ready: {}, cloud: "aws", gov: emptyGov(), reviews: [] });
 
 export interface Shared { profile: Partial<Profile>; overrides: Partial<CostAssumptions>; extras: Extras }
 
@@ -19,6 +20,8 @@ export function cleanExtras(raw: unknown): Extras {
   if (isObj(raw.value)) for (const [k, v] of Object.entries(raw.value)) if (NUM(v) && Math.abs(v as number) < 1e12) (out.value as Record<string, number>)[k] = v as number;
   if (isObj(raw.ready)) for (const [k, v] of Object.entries(raw.ready)) if (NUM(v) && (v as number) >= 0 && (v as number) <= 3) out.ready[k] = Math.round(v as number);
   if (raw.cloud === "aws" || raw.cloud === "azure" || raw.cloud === "gcp") out.cloud = raw.cloud;
+  out.gov = cleanGov(raw.gov);
+  out.reviews = cleanReviews(raw.reviews);
   return out;
 }
 

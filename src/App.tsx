@@ -4,6 +4,7 @@ import Home from "./ui/Home";
 import Interview from "./ui/Interview";
 import Library from "./ui/Library";
 import Plans from "./ui/Plans";
+import RegisterView from "./ui/RegisterView";
 import Results from "./ui/Results";
 import { InstallButton } from "./ui/Install";
 
@@ -11,6 +12,7 @@ const NAV: { id: View; label: string }[] = [
   { id: "plan", label: "Plan" },
   { id: "ask", label: "Ask" },
   { id: "library", label: "Library" },
+  { id: "register", label: "Register" },
   { id: "plans", label: "My plans" },
 ];
 
@@ -40,6 +42,7 @@ export default function App() {
         {s.view === "plan" && (s.stage === "home" ? <Home /> : s.stage === "interview" ? <Interview /> : <Results />)}
         {s.view === "ask" && <Ask />}
         {s.view === "library" && <Library />}
+        {s.view === "register" && <RegisterView />}
         {s.view === "plans" && <Plans />}
       </main>
       <footer className="foot">Blueprint is a rule-based planning aid that runs in your browser. Estimates are indicative and prices are placeholders. Not legal or financial advice.</footer>

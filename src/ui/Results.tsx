@@ -8,6 +8,7 @@ import DiagramView from "./DiagramView";
 import DocView from "./DocView";
 import Overview from "./Overview";
 import ReadinessView from "./ReadinessView";
+import ReviewView from "./ReviewView";
 import SecurityView from "./SecurityView";
 import ValueView from "./ValueView";
 import { copyText } from "../export";
@@ -50,7 +51,7 @@ export default function Results() {
       </nav>
 
       <div role="tabpanel" className="tabpanel">
-        <Caution area={(["cost", "value", "compliance", "security", "readiness", "build"] as const).find((a) => a === s.tab) ?? "overview"} mode={s.mode} dated={s.tab === "compliance" || s.tab === "security" || s.tab === "build"} />
+        <Caution area={(["cost", "value", "compliance", "security", "readiness", "review", "build"] as const).find((a) => a === s.tab) ?? "overview"} mode={s.mode} dated={s.tab === "compliance" || s.tab === "security" || s.tab === "build"} />
         {s.tab === "overview" && <Overview plan={plan} mode={s.mode} />}
         {s.tab === "architecture" && <DiagramView plan={plan} mode={s.mode} />}
         {s.tab === "cost" && <CostView plan={plan} mode={s.mode} />}
@@ -59,6 +60,7 @@ export default function Results() {
         {s.tab === "compliance" && <ComplianceView plan={plan} mode={s.mode} />}
         {s.tab === "security" && <SecurityView plan={plan} mode={s.mode} />}
         {s.tab === "readiness" && <ReadinessView plan={plan} mode={s.mode} />}
+        {s.tab === "review" && <ReviewView plan={plan} mode={s.mode} />}
         {s.tab === "build" && <BuildView plan={plan} mode={s.mode} />}
         {s.tab === "roadmap" && <RoadmapView plan={plan} mode={s.mode} />}
         {s.tab === "document" && <DocView plan={plan} mode={s.mode} />}

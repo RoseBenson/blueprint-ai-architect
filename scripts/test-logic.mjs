@@ -11,7 +11,7 @@ const dir = mkdtempSync(join(tmpdir(), "architect-"));
 const out = join(dir, "logic.mjs");
 await build({
   stdin: {
-    contents: 'export * from "./src/ai";' + ["plan", "cost", "diagram", "doc", "ask", "format", "compare", "compliance", "value", "readiness", "security", "evalplan", "vendors", "sequence", "iac", "deck", "share"].map((m) => `export * from "./src/engine/${m}";`).join("") +
+    contents: 'export * from "./src/ai";' + ["plan", "cost", "diagram", "doc", "ask", "format", "compare", "compliance", "value", "readiness", "security", "evalplan", "vendors", "sequence", "iac", "deck", "share", "zip", "brand", "governance", "register", "slides", "docx", "pptx"].map((m) => `export * from "./src/engine/${m}";`).join("") +
       ["archetypes", "components", "questions", "risks", "topics", "examples", "types", "industries", "readiness", "vendors", "caution"].map((m) => `export * from "./src/kb/${m}";`).join(""),
     resolveDir: root, loader: "ts",
   },
@@ -620,11 +620,11 @@ await atest("optional AI layer only calls out when asked, and validates what com
 
 test("the proposal document carries every new section and stays safe to open", () => {
   const plan = planOf("coding");
-  const extras = { value: { hourlyCost: 88 }, ready: Object.fromEntries(g.STATEMENTS.map((s) => [s.id, 2])), cloud: "aws" };
+  const extras = { ...g.emptyExtras(), value: { hourlyCost: 88 }, ready: Object.fromEntries(g.STATEMENTS.map((s) => [s.id, 2])), cloud: "aws" };
   const blocks = g.buildDoc(plan, "plain", new Date("2026-12-01"), extras);
   const heads = blocks.filter((b) => b.t === "h2").map((b) => b.text);
   for (const h of ["Business case", "Regulation and compliance", "Security threat model", "Evaluation plan", "How one request moves through the system", "Example products to evaluate", "Readiness", "Roadmap"]) assert.ok(heads.includes(h), h);
-  const noReady = g.buildDoc(plan, "plain", new Date(), { value: {}, ready: {}, cloud: "aws" }).filter((b) => b.t === "h2").map((b) => b.text);
+  const noReady = g.buildDoc(plan, "plain", new Date(), { ...g.emptyExtras(), value: {}, ready: {}, cloud: "aws" }).filter((b) => b.t === "h2").map((b) => b.text);
   assert.ok(!noReady.includes("Readiness"), "readiness appears only once answered");
   const md = g.toMarkdown(blocks);
   assert.ok(md.includes("sequenceDiagram") && md.includes("LLM01"));
@@ -678,7 +678,7 @@ test("every part of the plan and every export carries a caution", () => {
   for (const area of ["overview", "cost", "value", "compliance", "security", "readiness", "build", "ai"]) { assert.ok(g.CAUTION[area].plain.length > 40 && g.CAUTION[area].tech.length > 40, area); }
   assert.equal(g.CAUTION_TITLE, "Take with caution");
   const plan = planOf("coding");
-  const md = g.toMarkdown(g.buildDoc(plan, "plain", new Date("2026-12-01"), { value: {}, ready: Object.fromEntries(g.STATEMENTS.map((s) => [s.id, 2])), cloud: "aws" }));
+  const md = g.toMarkdown(g.buildDoc(plan, "plain", new Date("2026-12-01"), { ...g.emptyExtras(), value: {}, ready: Object.fromEntries(g.STATEMENTS.map((s) => [s.id, 2])), cloud: "aws" }));
   assert.ok((md.match(/Take with caution/g) || []).length >= 6, "the proposal repeats the caution where people act on it");
   assert.ok(md.includes("Rules last checked") && md.includes("Rules and product facts were last checked"));
   const deck = g.toDeckHtml(plan, "plain", "<svg></svg>", {}, new Date("2026-12-01"));
@@ -734,6 +734,180 @@ test("every starter example builds a plan that matches its description", () => {
   assert.ok(g.buildPlan(g.EXAMPLES.find((e) => e.id === "voice").profile).archetypes.some((a) => a.id === "voice"));
   assert.equal(first("meetings"), "summarise");
   assert.equal(first("moderation"), "moderation");
+});
+
+console.log("governance, register, branding and office files");
+const PNG1 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+const dec = new TextDecoder();
+// minimal well-formedness check: tags balance, attributes are quoted, no stray ampersands or angle brackets
+const wellFormed = (xml, label) => {
+  const body = xml.replace(/^<\?xml[^>]*\?>/, "");
+  const stack = [];
+  const re = /<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[\w:.-]+="[^"<]*")*)\s*(\/?)>/g;
+  let last = 0, m;
+  const text = (s) => assert.ok(!/[<>]/.test(s) && !/&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/.test(s), label + ": bad text " + s.slice(0, 40));
+  while ((m = re.exec(body))) {
+    text(body.slice(last, m.index)); last = re.lastIndex;
+    if (m[1]) assert.equal(stack.pop(), m[2], label + ": mismatched </" + m[2] + ">");
+    else if (!m[4]) stack.push(m[2]);
+  }
+  text(body.slice(last));
+  assert.equal(stack.length, 0, label + ": unclosed " + stack.join(","));
+};
+const txt = (d) => (typeof d === "string" ? d : dec.decode(d));
+const parts = (bytes) => Object.fromEntries(g.unzip(bytes).map((f) => [f.name, f.data]));
+const check = (bytes, label) => {
+  const p = parts(bytes);
+  for (const [n, d] of Object.entries(p)) if (/\.(xml|rels)$/.test(n)) wellFormed(txt(d), label + " " + n);
+  const types = txt(p["[Content_Types].xml"]);
+  for (const n of Object.keys(p)) if (/\.xml$/.test(n) && !n.startsWith("[") && !/_rels|\.rels/.test(n) && n !== "docProps/core.xml") assert.ok(types.includes('PartName="/' + n + '"'), label + ": no content type for " + n);
+  return p;
+};
+const ex2 = (id) => g.EXAMPLES.find((e) => e.id === id).profile;
+const evil = { ...ex2("support"), name: 'Bad <name> & "quotes" \u0007' };
+const brand = { org: "Acme & Sons", accent: "#b45309", footer: "Confidential <draft>", logo: PNG1 };
+
+test("zip stores files, round-trips them and checks the CRC", () => {
+  assert.equal(g.crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
+  const z = g.zip([{ name: "a.txt", data: "héllo" }, { name: "dir/b.bin", data: new Uint8Array([1, 2, 3]) }]);
+  const back = g.unzip(z);
+  assert.deepEqual(back.map((f) => f.name), ["a.txt", "dir/b.bin"]);
+  assert.equal(txt(back[0].data), "héllo");
+  const bad = z.slice(); bad[40] ^= 0xff;
+  assert.throws(() => g.unzip(bad));
+});
+test("branding accepts a plain colour and a real PNG, and rejects everything else", () => {
+  assert.equal(g.cleanBrand({ accent: "#ABCDEF" }).accent, "#abcdef");
+  assert.equal(g.cleanBrand({ accent: "red; background:url(x)" }).accent, g.DEFAULT_ACCENT);
+  assert.equal(g.cleanBrand({ logo: PNG1 }).logo, PNG1);
+  assert.equal(g.cleanBrand({ logo: "data:image/svg+xml;base64,PHN2Zz4=" }).logo, "");
+  assert.equal(g.cleanBrand({ logo: "data:image/png;base64,AAAA" }).logo, "");
+  assert.equal(g.cleanBrand({ logo: "data:image/png;base64," + "A".repeat(g.MAX_LOGO_CHARS) }).logo, "");
+  assert.equal(g.cleanBrand({ org: "x".repeat(500) }).org.length, 80);
+  assert.equal(g.cleanBrand("nonsense").accent, g.DEFAULT_ACCENT);
+  assert.equal(g.isBranded(g.emptyBrand()), false);
+  assert.equal(g.isBranded(brand), true);
+});
+test("a sign-off is current only while the plan is unchanged, and changes make it out of date", () => {
+  const plan = g.buildPlan(ex2("support"));
+  const rev = (area, outcome = "approved", p = plan) => ({ area, name: "A", role: "B", date: "2026-12-01", outcome, comment: "", fingerprint: g.fingerprint(p) });
+  assert.equal(g.fingerprint(plan), g.fingerprint(g.buildPlan(ex2("support"))));
+  assert.notEqual(g.fingerprint(plan), g.fingerprint(g.buildPlan({ ...ex2("support"), users: "public" })));
+  assert.notEqual(g.fingerprint(plan), g.fingerprint(g.buildPlan(ex2("support"), { requestsPerDay: 99999 })));
+  assert.equal(g.reviewState(plan, []).status, "not reviewed");
+  const req = g.requiredReviews(plan);
+  assert.ok(req.includes("technical") && req.includes("security"));
+  assert.equal(g.reviewState(plan, [rev("technical")]).status, "in review");
+  assert.equal(g.reviewState(plan, req.map((a) => rev(a))).status, "approved");
+  assert.equal(g.reviewState(plan, [rev("technical", "changes")]).status, "changes requested");
+  const changed = g.buildPlan({ ...ex2("support"), users: "public" });
+  const st = g.reviewState(changed, req.map((a) => rev(a)));
+  assert.equal(st.status, "out of date");
+  assert.equal(st.approved, 0);
+  assert.equal(st.stale.length, req.length);
+});
+test("sector packs add the reviews that sector needs", () => {
+  assert.ok(g.requiredReviews(g.buildPlan(ex2("clinical"))).includes("clinical"));
+  assert.ok(!g.requiredReviews(g.buildPlan(ex2("support"))).includes("clinical"));
+});
+test("saved sign-offs and register details survive cleaning, and junk is dropped", () => {
+  const e = g.cleanExtras({ gov: { owner: "  Sam  ", status: "live", nextReview: "2027-01-31", notes: "n" }, reviews: [{ area: "security", name: "Kim", role: "CISO", date: "2026-12-01", outcome: "approved", comment: "ok", fingerprint: "abc" }, { area: "nonsense", name: "x" }, "junk"] });
+  assert.equal(e.gov.owner, "Sam");
+  assert.equal(e.gov.status, "live");
+  assert.equal(e.reviews.length, 1);
+  assert.equal(g.cleanExtras({ gov: { status: "weird" } }).gov.status, "planned");
+  assert.equal(g.cleanExtras({ gov: { nextReview: "tomorrow" } }).gov.nextReview, "");
+  assert.deepEqual(g.cleanExtras(undefined).reviews, []);
+});
+test("the register lists every saved plan with its category, owner and overdue state", () => {
+  const mk = (id, p, gov) => ({ id, name: p.name ?? id, savedAt: Date.parse("2026-11-01"), profile: p, overrides: {}, extras: { ...g.emptyExtras(), gov: { ...g.emptyGov(), ...gov } } });
+  const rows = g.buildRegister([mk("a", ex2("support"), { owner: "Sam", status: "live", nextReview: "2026-01-01" }), mk("b", ex2("clinical"), {})], new Date("2026-12-03"));
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].owner, "Sam");
+  assert.equal(rows[0].overdue, true);
+  assert.equal(rows[1].tier, "High-risk");
+  assert.equal(rows[1].review, "not reviewed");
+  assert.match(rows[0].signoffs, /^0 of \d+$/);
+});
+test("the register CSV has a byte-order mark, CRLF line ends, quoting and a formula guard", () => {
+  const row = { id: "x", name: '=HYPERLINK("http://evil")', sector: "a, b", pattern: 'say "hi"', tier: "Minimal-risk", highRisks: 0, owner: "+cmd", status: "live", nextReview: "", overdue: false, review: "approved", signoffs: "1 of 1", monthlyCost: 5, updated: "2026-12-01" };
+  const csv = g.registerToCsv([row]);
+  assert.ok(csv.startsWith("﻿"));
+  assert.ok(csv.includes("\r\n") && !/[^\r]\n/.test(csv));
+  assert.ok(csv.includes("\"'=HYPERLINK("));
+  assert.ok(csv.includes("\"'+cmd\""));
+  assert.ok(csv.includes('"say ""hi"""'));
+  assert.equal(csv.split("\r\n").length, 3);
+});
+test("the register Excel file is a well-formed workbook with text-only cells", () => {
+  const row = { id: "x", name: "=1+1 <b>&", sector: "s", pattern: "p", tier: "High-risk", highRisks: 2, owner: "o", status: "idea", nextReview: "2027-01-01", overdue: false, review: "not reviewed", signoffs: "0 of 4", monthlyCost: 100, updated: "2026-12-01" };
+  const p = check(g.registerToXlsx([row]), "xlsx");
+  assert.ok(p["xl/worksheets/sheet1.xml"] && p["xl/workbook.xml"] && p["xl/styles.xml"]);
+  const sheet = txt(p["xl/worksheets/sheet1.xml"]);
+  assert.ok(!/<f>/.test(sheet));
+  assert.ok(sheet.includes("&lt;b&gt;&amp;"));
+  assert.ok(sheet.includes('t="inlineStr"'));
+  check(g.registerToXlsx([]), "empty xlsx");
+});
+test("slides carry the sign-off slide only when there is ownership or a review to show", () => {
+  const plan = g.buildPlan(ex2("support"));
+  assert.ok(!g.buildSlides(plan, "plain").some((s) => s.title === "Ownership and sign-off"));
+  const e = { ...g.emptyExtras(), gov: { ...g.emptyGov(), owner: "Sam", nextReview: "2027-03-01" }, reviews: [{ area: "security", name: "Kim", role: "CISO", date: "2026-12-01", outcome: "approved", comment: "", fingerprint: "stale" }] };
+  const s = g.buildSlides(plan, "plain", {}, new Date("2026-12-03"), e).find((x) => x.title === "Ownership and sign-off");
+  assert.ok(s);
+  assert.match(s.lead, /Sam/);
+  assert.ok(JSON.stringify(s.table.rows).includes("plan changed since"));
+});
+test("the proposal gains a governance section only when there is something to show", () => {
+  const plan = g.buildPlan(ex2("support"));
+  assert.ok(!g.buildDoc(plan, "plain", new Date("2026-12-03")).some((b) => b.text === "Governance and sign-off"));
+  const e = { ...g.emptyExtras(), gov: { ...g.emptyGov(), owner: "Sam" } };
+  const b = g.buildDoc(plan, "tech", new Date("2026-12-03"), e);
+  assert.ok(b.some((x) => x.t === "h2" && x.text === "Governance and sign-off"));
+  assert.ok(b.some((x) => x.t === "note" && x.text.startsWith(g.CAUTION_TITLE) && /review records|sign-off/i.test(x.text)));
+});
+test("branded proposal and slides use the accent, name and footer and still escape everything", () => {
+  const plan = g.buildPlan(evil);
+  const e = g.emptyExtras();
+  const html = g.toHtml(g.buildDoc(plan, "plain", new Date(), e), "<svg></svg>", "T", brand);
+  assert.ok(html.includes("Acme &amp; Sons") && html.includes("#b45309") && html.includes("Confidential &lt;draft&gt;"));
+  assert.ok(html.includes("data:image/png;base64,"));
+  assert.ok(!html.includes("<draft>"));
+  const deck = g.toDeckHtml(plan, "plain", "<svg></svg>", {}, new Date(), brand, e);
+  assert.ok(deck.includes("Acme &amp; Sons") && deck.includes("#b45309"));
+  assert.equal((deck.match(/<script>/g) ?? []).length, 1);
+});
+test("the Word file has the expected parts, real heading styles and escaped text, with and without a logo", () => {
+  const plan = g.buildPlan(evil);
+  const blocks = g.buildDoc(plan, "plain", new Date("2026-12-03"), g.emptyExtras());
+  const logo = g.logoImage(brand);
+  assert.deepEqual([logo.w, logo.h], [1, 1]);
+  const img = { bytes: logo.bytes, w: 400, h: 200 };
+  for (const [label, o] of [["plain", { title: plan.profile.name }], ["branded", { title: plan.profile.name, brand, logo, diagram: img }]]) {
+    const p = check(g.toDocx(blocks, o), "docx " + label);
+    for (const n of ["word/document.xml", "word/styles.xml", "word/numbering.xml", "word/footer1.xml", "word/_rels/document.xml.rels", "_rels/.rels", "[Content_Types].xml"]) assert.ok(p[n], "missing " + n);
+    const doc = txt(p["word/document.xml"]);
+    assert.ok(doc.includes('w:val="Heading1"') && doc.includes('w:val="Title"') && doc.includes("<w:tbl>"));
+    assert.ok(doc.includes("Bad &lt;name&gt; &amp; &quot;quotes&quot; "));
+    assert.ok(!doc.includes("\u0007"));
+    assert.equal(!!p["word/media/image1.png"], label === "branded");
+    if (label === "branded") { assert.ok(doc.includes("<w:drawing>")); assert.ok(txt(p["word/footer1.xml"]).includes("Acme &amp; Sons")); assert.ok(txt(p["word/styles.xml"]).includes("B45309")); }
+  }
+});
+test("the PowerPoint file has a master, layout, theme and one slide per slide, with escaped text", () => {
+  const plan = g.buildPlan(evil);
+  const slides = g.buildSlides(plan, "plain", {}, new Date("2026-12-03"), { ...g.emptyExtras(), gov: { ...g.emptyGov(), owner: "Sam" } });
+  const logo = g.logoImage(brand);
+  for (const [label, o] of [["plain", { title: plan.profile.name }], ["branded", { title: plan.profile.name, brand, logo, diagram: { bytes: logo.bytes, w: 400, h: 200 } }]]) {
+    const p = check(g.toPptx(slides, o), "pptx " + label);
+    for (const n of ["ppt/presentation.xml", "ppt/slideMasters/slideMaster1.xml", "ppt/slideLayouts/slideLayout1.xml", "ppt/theme/theme1.xml"]) assert.ok(p[n], "missing " + n);
+    for (let i = 1; i <= slides.length; i++) assert.ok(p["ppt/slides/slide" + i + ".xml"] && p["ppt/slides/_rels/slide" + i + ".xml.rels"], "slide " + i);
+    assert.ok(!p["ppt/slides/slide" + (slides.length + 1) + ".xml"]);
+    assert.ok(txt(p["ppt/slides/slide1.xml"]).includes("Bad &lt;name&gt; &amp; &quot;quotes&quot; "));
+    assert.ok(txt(p["ppt/slides/slide4.xml"]).includes("<a:tbl>"));
+    assert.equal(!!Object.keys(p).find((n) => n.startsWith("ppt/media/")), label === "branded");
+    for (let i = 1; i <= slides.length; i++) { const ids = [...txt(p["ppt/slides/slide" + i + ".xml"]).matchAll(/<p:cNvPr id="(\d+)"/g)].map((m) => m[1]); assert.equal(new Set(ids).size, ids.length, "shape ids unique on slide " + i); }
+  }
 });
 
 console.log(`\n${passed} tests passed${process.exitCode ? ", some FAILED" : ""}`);

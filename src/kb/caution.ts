@@ -4,7 +4,7 @@ import { REGS_REVIEWED } from "./industries";
 /** One place for the "take this with caution" wording, so every screen, the document and the slides say the same thing. */
 export const REVIEWED = REGS_REVIEWED;
 
-export type CautionArea = "overview" | "cost" | "value" | "compliance" | "security" | "readiness" | "build" | "ai";
+export type CautionArea = "overview" | "cost" | "value" | "compliance" | "security" | "readiness" | "build" | "ai" | "review";
 
 export const CAUTION_TITLE = "Take with caution";
 
@@ -30,6 +30,9 @@ export const CAUTION: Record<CautionArea, Dual> = {
   build: d(
     "Everything here is a starting point to check. Targets are illustrative, not industry standards. Product names, owners, licences and hosting options change quickly. The infrastructure code was written from documentation and has not been run through terraform validate.",
     "Evaluation targets are illustrative defaults with no standard basis. Vendor facts were checked against public sources on the review date for many entries but not all. Terraform was written against current provider documentation and not validated by running it."),
+  review: d(
+    "Sign-offs here are notes typed into this browser. They are not verified identities or legal signatures, and anyone with the file or link could edit them. A sign-off only covers the plan as it was when it was recorded, so it is marked out of date when the answers change.",
+    "Review records are self-entered text stored with the plan. There is no authentication, tamper protection or audit trail. Each record carries a fingerprint of the answers and cost assumptions it covered and is shown as out of date when they change. Use your own approval system where a formal record is required."),
   ai: d(
     "An AI second opinion can sound confident and still be wrong, especially about products and regulations. Treat it like any other input and check what matters.",
     "Model output is unverified and may hallucinate product or regulatory details. Use it to generate questions, not as evidence."),
