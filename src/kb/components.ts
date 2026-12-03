@@ -65,7 +65,7 @@ export const COMPONENTS: Component[] = [
   { id: "speech", name: "Speech models", layer: "intelligence", to: [],
     desc: d("Converts speech to text and text back to a natural voice.", "Streaming speech-to-text and text-to-speech models."),
     options: d("Rent from a speech provider. Test with real accents and noisy calls.", "Streaming ASR with diarisation plus low-latency TTS; test on real call audio, not studio samples.") },
-  { id: "ml-model", name: "Prediction model", layer: "intelligence", to: ["feature-store"],
+  { id: "ml-model", name: "Prediction model", layer: "intelligence", to: ["feature-store", "edge-runtime"],
     desc: d("A model trained on your past data to forecast numbers or predict outcomes.", "A supervised model (often gradient-boosted trees or similar) trained on historical tabular or time-series data."),
     options: d("Frequently simpler than people expect. Start with the plainest method that beats your current guess.", "Baseline first (heuristics, linear, boosted trees); only escalate to deep models when they win on a held-out set.") },
 
@@ -96,10 +96,10 @@ export const COMPONENTS: Component[] = [
     options: d("For a first model, a well-kept table is plenty.", "Begin with versioned SQL views; adopt a feature store only when several models share features.") },
 
   // ---- integration ----
-  { id: "tools", name: "Connectors to your systems", layer: "integration", to: ["enterprise-systems"],
+  { id: "tools", name: "Connectors to your systems", layer: "integration", to: ["enterprise-systems", "ehr-integration"],
     desc: d("The controlled doorways that let the AI look things up or do things in your other software.", "A tool layer exposing narrow, typed, permissioned functions to the model."),
     options: d("Give it as few and as narrow abilities as possible, and require approval for anything that cannot be undone.", "Least privilege per tool; schema-validated arguments; idempotency keys; human approval for irreversible actions.") },
-  { id: "enterprise-systems", name: "Your existing systems", layer: "integration", to: ["ingest"],
+  { id: "enterprise-systems", name: "Your existing systems", layer: "integration", to: ["ingest", "catalogue", "sensor-feed"],
     desc: d("The software and data you already have: CRM, finance, ticketing, file shares.", "Systems of record and sources of content that the solution reads from and may write to."),
     options: d("Not new, but integration is usually the longest part of the job. Find out early who owns each system.", "Inventory APIs, rate limits, auth methods and data owners early; integration dominates schedules.") },
   { id: "identity", name: "Single sign-on and permissions", layer: "integration", to: ["api-gateway"],
@@ -125,6 +125,31 @@ export const COMPONENTS: Component[] = [
   { id: "audit", name: "Audit trail", layer: "governance", to: [],
     desc: d("A tamper-resistant record of what the AI saw, said and did, for accountability.", "Immutable logging of inputs, outputs, tool calls, approvals and model versions, with retention policies."),
     options: d("Required wherever decisions affect people or regulators may ask questions.", "Append-only storage with access controls; link each action to the user, model version and prompt version.") },
+  // ---- sector parts, added by the sector packs ----
+  { id: "ehr-integration", name: "Health record connector", layer: "integration", to: [],
+    desc: d("A controlled link to the patient record system, so the AI can read what it needs and nothing more.", "A FHIR or HL7 interface to the electronic health record with scoped, audited access and write-back only after clinician approval."),
+    options: d("Use the record supplier's approved interface and ask what they already offer for AI.", "Use the EHR vendor's FHIR APIs or integration engine; apply SMART-on-FHIR scopes and consent checks; never bulk-copy records into prompts.") },
+  { id: "clinical-safety", name: "Clinical safety case", layer: "governance", to: [],
+    desc: d("A written assessment of what could go wrong for patients and how each risk is controlled.", "A hazard log, clinical risk assessment and safety case maintained by a named clinical safety officer."),
+    options: d("Name a clinical safety lead early and keep the list of hazards up to date as the system changes.", "Appoint a CSO, maintain the hazard log and safety case, and review on every material change; align to local standards.") },
+  { id: "model-risk", name: "Model risk register", layer: "governance", to: [],
+    desc: d("A list of every model in use, who owns it, how it was tested and where it must not be used.", "A model inventory with materiality tiering, independent validation evidence, monitoring triggers and documented limitations."),
+    options: d("Add this system to your existing model register and have an independent person challenge it.", "Register in the model inventory; obtain independent validation; set performance thresholds that trigger review.") },
+  { id: "explainability", name: "Decision explanations", layer: "governance", to: [],
+    desc: d("Gives a plain reason for each decision, so a person affected can understand and challenge it.", "Reason codes and explanation generation for decisions, stored with the decision and surfaced to reviewers and affected people."),
+    options: d("Decide up front what an explanation must say, and test that real people can follow it.", "Define the explanation standard (reason codes, feature attributions or cited evidence); test comprehensibility and faithfulness.") },
+  { id: "transparency-record", name: "Public transparency record", layer: "governance", to: [],
+    desc: d("A published description of what the system does, why, who is accountable and how people can challenge it.", "A transparency record or register entry covering purpose, data, oversight, impact assessments and contact route."),
+    options: d("Write it in plain language and keep it current. It builds public trust.", "Maintain the record alongside the system documentation; link to impact assessments and update on change.") },
+  { id: "catalogue", name: "Product catalogue and stock feed", layer: "knowledge", to: ["search-index"],
+    desc: d("The up-to-date list of products, prices and availability that answers must come from.", "An authoritative catalogue, price and inventory feed that grounds product answers and recommendations."),
+    options: d("Always answer price and stock questions from the live feed, never from memory.", "Sync catalogue and inventory events into the index; treat price and availability as tool calls, not retrieved text.") },
+  { id: "sensor-feed", name: "Machine and sensor data feed", layer: "knowledge", to: ["feature-store"],
+    desc: d("A steady stream of readings from machines and sensors on the floor.", "A streaming ingestion layer for time-series from PLCs, SCADA and IoT, with buffering, timestamps and quality flags."),
+    options: d("Start with a handful of machines you already collect data from, and check the data is clean.", "Use an industrial broker (for example MQTT or OPC UA gateways) into a time-series store; handle clock drift and missing data.") },
+  { id: "edge-runtime", name: "On-site model runtime", layer: "intelligence", to: [],
+    desc: d("Runs the model next to the machine, so it keeps working fast without an internet connection.", "Edge inference on gateways or industrial PCs with local buffering, remote model updates and offline operation."),
+    options: d("Use it where speed or connection reliability matters; otherwise the cloud is simpler.", "Package models for the edge runtime; manage versions with staged remote deployment; keep a rollback path.") },
 ];
 
 export const componentById = (id: string): Component | undefined => COMPONENTS.find((c) => c.id === id);

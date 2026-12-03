@@ -1,3 +1,4 @@
+import { INDUSTRIES, industryById } from "./industries";
 import { d, type Profile, type Question } from "./types";
 
 /** The discovery interview. Order matters: it moves from the goal, to the data, to the limits, to the team, like a real first meeting. */
@@ -25,6 +26,12 @@ export const QUESTIONS: Question[] = [
       { id: "coach", label: "Coach, tutor or guide people", hint: d("Personalised learning, onboarding or advice.", "Conversational tutoring with memory and pedagogical constraints.") },
       { id: "summarise", label: "Summarise meetings, calls or long documents", hint: d("Turn recordings and long text into notes and actions.", "Transcription plus summarisation and action-item extraction.") },
     ],
+  },
+  {
+    id: "industry", group: "Goal", fallback: "general",
+    text: d("Which kind of organisation is this for?", "Which sector does the deployment serve?"),
+    help: d("This adds the rules, risks and starting answers that matter in your sector. Pick the closest.", "Selects a sector pack: regulatory mapping, risks, parts and default answers."),
+    options: INDUSTRIES.map((i) => ({ id: i.id, label: i.label, hint: i.blurb })),
   },
   {
     id: "users", group: "Goal", fallback: "staff",
@@ -189,6 +196,7 @@ export const QUESTIONS: Question[] = [
 export const DEFAULT_PROFILE: Profile = {
   name: "My AI project",
   summary: "",
+  industry: "general",
   goals: ["qa"], users: "staff", volume: "small", knowledge: ["docs"], dataSize: "medium", freshness: "daily", stakes: "medium",
   sensitivity: "internal", hosting: "any", latency: "interactive", integration: "readonly", team: "devs", budget: "medium", timeline: "quarter",
   oversight: "sampled", languages: "one",
@@ -200,14 +208,16 @@ export function normalizeProfile(raw: Partial<Profile> | null | undefined): Prof
   const r = (raw ?? {}) as Record<string, unknown>;
   if (typeof r.name === "string" && r.name.trim()) p.name = r.name.trim().slice(0, 80);
   if (typeof r.summary === "string") p.summary = r.summary.trim().slice(0, 600);
+  const ind = industryById(typeof r.industry === "string" ? r.industry : "general");
   for (const q of QUESTIONS) {
     const ids = new Set(q.options.map((o) => o.id));
     const v = r[q.id];
+    const fb = ind.defaults[q.id] ?? q.fallback;
     if (q.multi) {
       const list = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && ids.has(x)) : [];
-      (p as unknown as Record<string, unknown>)[q.id] = list.length ? list : q.fallback;
+      (p as unknown as Record<string, unknown>)[q.id] = list.length ? list : fb;
     } else {
-      (p as unknown as Record<string, unknown>)[q.id] = typeof v === "string" && ids.has(v) ? v : q.fallback;
+      (p as unknown as Record<string, unknown>)[q.id] = typeof v === "string" && ids.has(v) ? v : fb;
     }
   }
   return p;

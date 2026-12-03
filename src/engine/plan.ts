@@ -1,5 +1,6 @@
 import { ARCHETYPES, type Archetype } from "../kb/archetypes";
 import { COMPONENTS } from "../kb/components";
+import { industryById } from "../kb/industries";
 import { LEVEL_ORDER, RISKS } from "../kb/risks";
 import { d, type Component, type CostAssumptions, type CostResult, type Decision, type Dual, type Level, type Phase, type Profile, type Risk } from "../kb/types";
 import { normalizeProfile } from "../kb/questions";
@@ -62,6 +63,7 @@ function commonComponents(p: Profile, llm: boolean): string[] {
 export function pickComponents(p: Profile, archs: Archetype[]): Component[] {
   const llm = archs.some((a) => a.llm);
   const ids = new Set<string>([...commonComponents(p, llm), ...archs.flatMap((a) => a.components(p))]);
+  for (const x of industryById(p.industry).parts) ids.add(x);
   if (p.users === "systems") { ids.delete("ui-chat"); ids.delete("ui-embed"); }
   // the agent engine does the orchestrator's job, so showing both would only add clutter
   if (ids.has("agent-runtime")) ids.delete("orchestrator");

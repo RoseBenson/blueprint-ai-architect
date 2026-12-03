@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { EXAMPLES } from "../kb/examples";
+import { INDUSTRIES } from "../kb/industries";
 import { InstallCard } from "./Install";
 import { STEPS, store, useStore } from "../store";
 
@@ -14,6 +16,8 @@ const GETS = [
 export default function Home() {
   const s = useStore();
   const has = Object.keys(s.profile).length > 0;
+  const [sector, setSector] = useState("all");
+  const shown = EXAMPLES.filter((e) => sector === "all" || (e.industry ?? "general") === sector);
   return (
     <div className="home">
       <section className="hero">
@@ -32,8 +36,13 @@ export default function Home() {
 
       <section>
         <h2 className="h">Or see an example first</h2>
+        <div className="chips" role="group" aria-label="Filter examples by sector">
+          {[{ id: "all", label: "All sectors" }, ...INDUSTRIES.map((i) => ({ id: i.id, label: i.id === "general" ? "Cross-sector" : i.label.split(" and ")[0] }))].map((c) => (
+            <button key={c.id} className={"chip-btn" + (sector === c.id ? " on" : "")} aria-pressed={sector === c.id} onClick={() => setSector(c.id)}>{c.label}</button>
+          ))}
+        </div>
         <div className="examples">
-          {EXAMPLES.map((e) => (
+          {shown.map((e) => (
             <button key={e.id} className="example" onClick={() => store.showExample(e.profile)}>
               <strong>{e.label}</strong>
               <span>{e.blurb}</span>

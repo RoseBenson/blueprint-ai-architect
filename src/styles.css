@@ -260,3 +260,4 @@ ul.plain { margin: 0; padding-left: 18px; }
 .install-card { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .install-btn { border-color: #38bdf8; color: #7dd3fc; }
 @media (max-width: 760px) { .install-btn { display: none; } }
+.chip-btn.on { background: #0e2a47; border-color: var(--accent); color: #fff; }

@@ -11,8 +11,8 @@ const dir = mkdtempSync(join(tmpdir(), "architect-"));
 const out = join(dir, "logic.mjs");
 await build({
   stdin: {
-    contents: ["plan", "cost", "diagram", "doc", "ask", "format", "compare"].map((m) => `export * from "./src/engine/${m}";`).join("") +
-      ["archetypes", "components", "questions", "risks", "topics", "examples", "types"].map((m) => `export * from "./src/kb/${m}";`).join(""),
+    contents: ["plan", "cost", "diagram", "doc", "ask", "format", "compare", "compliance", "value", "readiness", "security", "evalplan", "vendors", "sequence", "iac", "deck", "share"].map((m) => `export * from "./src/engine/${m}";`).join("") +
+      ["archetypes", "components", "questions", "risks", "topics", "examples", "types", "industries", "readiness", "vendors"].map((m) => `export * from "./src/kb/${m}";`).join(""),
     resolveDir: root, loader: "ts",
   },
   bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "error",
@@ -354,6 +354,220 @@ test("comparing two plans lists what differs", () => {
   assert.deepEqual(x.onlyA, y.onlyB);
   assert.deepEqual(x.risksB, y.risksA);
 });
+test("sector packs are consistent and change the plan", () => {
+  assert.equal(g.INDUSTRIES[0].id, "general");
+  assert.ok(g.INDUSTRIES.length >= 7);
+  const q = (id) => g.QUESTIONS.find((x) => x.id === id);
+  for (const ind of g.INDUSTRIES) {
+    assert.ok(ind.hourlyCost > 0 && ind.outcomes.length >= 2, ind.id);
+    for (const part of ind.parts) assert.ok(g.COMPONENTS.some((c) => c.id === part), ind.id + " part " + part);
+    for (const [k, v] of Object.entries(ind.defaults)) {
+      const ids = q(k).options.map((o) => o.id);
+      for (const one of [].concat(v)) assert.ok(ids.includes(one), ind.id + " default " + k + "=" + one);
+    }
+    if (ind.id !== "general") assert.ok(ind.regs.length >= 3, ind.id + " needs rules");
+    for (const r of ind.regs) assert.ok(r.name && r.scope.plain.length > 20 && r.actions.tech.length > 20, r.id);
+  }
+  // defaults apply to skipped questions, and never override an answer
+  assert.equal(g.normalizeProfile({ industry: "healthcare" }).sensitivity, "regulated");
+  assert.equal(g.normalizeProfile({ industry: "healthcare", sensitivity: "public" }).sensitivity, "public");
+  assert.equal(g.normalizeProfile({ industry: "nonsense" }).industry, "general");
+  const parts = (industry, goals) => new Set(g.buildPlan({ industry, goals }).components.map((c) => c.id));
+  assert.ok(parts("healthcare", ["extract"]).has("clinical-safety") && parts("healthcare", ["extract"]).has("ehr-integration"));
+  assert.ok(parts("finance", ["detect"]).has("model-risk") && parts("finance", ["detect"]).has("explainability"));
+  assert.ok(parts("manufacturing", ["predict"]).has("edge-runtime") && parts("public", ["qa"]).has("transparency-record") && parts("retail", ["qa"]).has("catalogue"));
+  assert.ok(!parts("general", ["qa"]).has("clinical-safety"));
+  const risks = (industry, goals, extra = {}) => g.buildPlan({ industry, goals, ...extra }).risks.map((r) => r.id);
+  assert.ok(risks("healthcare", ["extract"]).includes("clinical"));
+  assert.ok(risks("finance", ["predict"]).includes("modelrisk") && risks("finance", ["predict"]).includes("autodecision"));
+  assert.ok(risks("manufacturing", ["automate"], { integration: "actions" }).includes("safetyfunction"));
+  assert.ok(!risks("general", ["qa"]).includes("clinical"));
+  for (const e of g.EXAMPLES.filter((x) => x.industry && x.industry !== "general")) {
+    const plan = g.buildPlan(e.profile);
+    assert.equal(plan.profile.industry, e.industry, e.id);
+    for (const part of g.INDUSTRIES.find((i) => i.id === e.industry).parts) assert.ok(plan.components.some((c) => c.id === part), e.id + " has " + part);
+  }
+  assert.equal(g.buildPlan(g.EXAMPLES.find((e) => e.id === "fraud").profile).archetypes[0].id, "anomaly");
+  assert.equal(g.buildPlan(g.EXAMPLES.find((e) => e.id === "inspection").profile).archetypes[0].id, "vision");
+  assert.equal(g.buildPlan(g.EXAMPLES.find((e) => e.id === "recommend").profile).archetypes[0].id, "recsys");
+});
+const ex = (id) => g.EXAMPLES.find((e) => e.id === id).profile;
+const planOf = (id) => g.buildPlan(ex(id));
+
+test("EU AI Act tier follows the use, and controls map onto the plan", () => {
+  assert.equal(g.assessCompliance(planOf("coding")).tier, "high");
+  assert.equal(g.assessCompliance(planOf("claims")).tier, "high");
+  assert.equal(g.assessCompliance(planOf("shopping")).tier, "limited");
+  assert.equal(g.assessCompliance(planOf("knowledge")).tier, "minimal");
+  assert.equal(g.assessCompliance(planOf("fraud")).tier, "minimal", "fraud detection alone is not a credit-scoring use");
+  const c = g.assessCompliance(planOf("coding"));
+  assert.ok(c.obligations.length >= 8 && c.reasons.length >= 1 && c.regs.length >= 3 && c.checklist.length >= 6);
+  assert.ok(c.frameworks.some((f) => f.id === "gdpr") && c.frameworks.some((f) => f.id === "nist"));
+  const pii = c.frameworks.find((f) => f.id === "gdpr").controls.find((x) => x.part === "pii");
+  assert.equal(pii.status, "design", "a part that is in the plan counts as covered");
+  const lone = g.assessCompliance(g.buildPlan({ goals: ["qa"], sensitivity: "public", users: "staff" }));
+  assert.ok(!lone.frameworks.some((f) => f.id === "gdpr"));
+  for (const f of c.frameworks) for (const k of f.controls) assert.ok(["design", "add", "org"].includes(k.status));
+});
+
+test("business case maths is consistent and honest about weak cases", () => {
+  const plan = planOf("support");
+  const v0 = g.defaultValueInputs(plan);
+  const r = g.computeValue(plan, v0);
+  assert.ok(Number.isFinite(r.monthlyBenefit) && r.monthlyBenefit > 0);
+  assert.equal(r.curve.length, 36);
+  assert.ok(Math.abs(r.threeYearNet - r.curve[35]) < 1e-6);
+  const [low, mid, high] = r.scenarios;
+  assert.ok(low.net < mid.net && mid.net < high.net);
+  const none = g.computeValue(plan, { ...v0, minutesSaved: 0, errorsAvoided: 0, otherMonthly: 0 });
+  assert.equal(none.payback, null);
+  assert.ok(none.netMonthly < 0);
+  assert.ok(g.computeValue(plan, { ...v0, hourlyCost: v0.hourlyCost * 2 }).monthlyBenefit > r.monthlyBenefit);
+  assert.ok(g.computeValue(plan, { ...v0, adoptionPct: 200 }).monthlyBenefit <= g.computeValue(plan, { ...v0, adoptionPct: 100 }).monthlyBenefit + 1e-6, "adoption is capped at 100%");
+  assert.ok(g.computeValue(planOf("fraud"), g.defaultValueInputs(planOf("fraud"))).lossDriven);
+  const be = r.breakEvenAdoption;
+  assert.ok(be === null || (be >= 0 && be <= 100));
+  assert.ok(g.defaultValueInputs(planOf("coding")).hourlyCost > g.defaultValueInputs(planOf("shopping")).hourlyCost, "sector sets the hourly cost");
+});
+
+test("readiness scoring and verdicts", () => {
+  assert.equal(g.assessReadiness({}).verdict, null);
+  const all = (n) => Object.fromEntries(g.STATEMENTS.map((s) => [s.id, n]));
+  assert.equal(g.assessReadiness(all(3)).overall, 100);
+  assert.equal(g.assessReadiness(all(3)).verdict.title, "Ready to start");
+  assert.equal(g.assessReadiness(all(0)).verdict.level, "high");
+  const dataBad = { ...all(3), d1: 0, d2: 0, d3: 0 };
+  const r = g.assessReadiness(dataBad);
+  assert.equal(r.verdict.title, "Fix the data first");
+  assert.equal(r.actions[0].dim, "Data");
+  assert.deepEqual(g.assessReadiness({ ...all(2), s1: 9, g1: -1 }).answered, 10, "out-of-range answers are ignored");
+  const mid = g.assessReadiness(all(2));
+  assert.equal(mid.verdict.level, "medium", "67% overall means start small and close the gaps");
+});
+
+test("threat model reflects the design", () => {
+  const llm = g.buildThreatModel(planOf("shopping"));
+  assert.ok(llm.owasp.some((t) => t.code === "LLM01") && llm.owasp.some((t) => t.code === "LLM10"));
+  const ml = g.buildThreatModel(planOf("forecast"));
+  assert.ok(!ml.owasp.some((t) => ["LLM01", "LLM06", "LLM09"].includes(t.code)), "no language-model threats without a language model");
+  const act = g.buildThreatModel(g.buildPlan({ goals: ["automate"], integration: "actions", oversight: "none" }));
+  assert.equal(act.owasp.find((t) => t.code === "LLM06").level, "high");
+  const order = { high: 0, medium: 1, low: 2 };
+  for (const list of [llm.owasp, llm.stride]) for (let i = 1; i < list.length; i++) assert.ok(order[list[i - 1].level] <= order[list[i].level]);
+  assert.ok(llm.stride.length >= 5 && llm.notes.length >= 1);
+});
+
+test("evaluation plan scales with the stakes", () => {
+  const lo = g.buildEvalPlan(g.buildPlan({ goals: ["qa"], stakes: "low" }));
+  const hi = g.buildEvalPlan(g.buildPlan({ goals: ["qa"], stakes: "high" }));
+  assert.ok(hi.testSetSize > lo.testSetSize && hi.perSlice > lo.perSlice);
+  assert.ok(hi.metrics.some((m) => m.name === "Faithfulness" && m.target === "98%") && lo.metrics.some((m) => m.name === "Faithfulness" && m.target === "90%"));
+  assert.ok(hi.metrics.some((m) => m.name === "Response time") && hi.metrics.some((m) => m.name === "Cost per request"));
+  const multi = g.buildEvalPlan(g.buildPlan({ goals: ["qa"], languages: "many", industry: "healthcare" }));
+  assert.ok(multi.slices.some((s) => /language/i.test(s)) && multi.slices.some((s) => /Clinically/.test(s)));
+  for (const a of g.ARCHETYPES) assert.ok(g.buildEvalPlan(g.buildPlan({ goals: [Object.keys(a.weights).find((k) => a.weights[k] === 3)] })).metrics.length >= 3, a.id);
+});
+
+test("vendor shortlist respects hosting rules", () => {
+  const onprem = g.buildShortlist(g.buildPlan({ goals: ["qa"], hosting: "onprem" }));
+  assert.ok(onprem.length > 5);
+  for (const s of onprem) for (const p of s.products) assert.ok(p.where.includes("o"), s.part + " " + p.name);
+  const secret = g.buildShortlist(g.buildPlan({ goals: ["qa"], sensitivity: "secret" }));
+  for (const s of secret) for (const p of s.products) assert.ok(p.where.includes("o"));
+  const priv = g.buildShortlist(g.buildPlan({ goals: ["qa"], hosting: "private" }));
+  for (const s of priv) for (const p of s.products) assert.ok(/[po]/.test(p.where));
+  const managed = g.buildShortlist(g.buildPlan({ goals: ["qa"], team: "none", budget: "low" })).find((s) => s.part === "vector-db");
+  assert.notEqual(managed.products[0].kind, "open source", "small teams see managed options first");
+  for (const c of g.VENDOR_CATEGORIES) assert.ok(g.COMPONENTS.some((x) => x.id === c.part), "unknown part " + c.part);
+  assert.ok(g.VENDORS_REVIEWED.length > 4);
+});
+
+test("request-flow diagram only uses parts of the plan", () => {
+  for (const e of g.EXAMPLES) {
+    const plan = g.buildPlan(e.profile);
+    const seq = g.buildSequence(plan);
+    const ids = new Set([...plan.components.map((c) => c.id), "user"]);
+    assert.ok(seq.steps.length >= 4, e.id);
+    const used = new Set(seq.participants.map((x) => x.id));
+    for (const p of seq.participants) assert.ok(ids.has(p.id), e.id + " " + p.id);
+    for (const st of seq.steps) assert.ok(used.has(st.from) && used.has(st.to), e.id + " step endpoints are participants");
+    const m = g.toMermaidSequence(seq);
+    assert.ok(m.startsWith("sequenceDiagram") && !m.includes("undefined"));
+  }
+  assert.equal(g.buildSequence(planOf("fraud")).participants[0].name, "Your software");
+});
+
+test("infrastructure templates are sensible for each cloud", () => {
+  const plan = planOf("support");
+  const balanced = (t) => (t.match(/{/g) ?? []).length === (t.match(/}/g) ?? []).length;
+  for (const cloud of ["aws", "azure", "gcp"]) {
+    const t = g.toTerraform(plan, cloud);
+    assert.ok(balanced(t), cloud + " braces balance");
+    assert.ok(!t.includes("undefined") && !t.includes("[object"), cloud);
+    assert.ok(t.includes("terraform validate") && t.includes("required_providers"), cloud);
+  }
+  assert.ok(g.toTerraform(plan, "aws").includes("bedrock:InvokeModel"));
+  assert.ok(g.toTerraform(plan, "azure").includes('kind                          = "OpenAI"'));
+  assert.ok(g.toTerraform(plan, "gcp").includes("roles/aiplatform.user"));
+  const noLlm = g.toTerraform(planOf("forecast"), "aws");
+  assert.ok(!noLlm.includes("bedrock"), "no model access without a language model");
+  const tricky = g.toTerraform(g.buildPlan({ name: 'Quote " and ${x} %{y}', goals: ["qa"] }), "gcp");
+  const code = tricky.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n");
+  assert.ok(code.includes("$${x}") && code.includes("%%{y}") && !/[^$]\$\{x\}/.test(code), "names cannot inject Terraform interpolation");
+  assert.ok(g.toTerraform(g.buildPlan({ goals: ["qa"], hosting: "onprem" }), "aws").includes("self-hosted"));
+});
+
+test("slide deck is self-contained and escapes content", () => {
+  const plan = g.buildPlan({ ...ex("support"), name: "<img src=x onerror=alert(1)> Deck", summary: "A & B <script>x</script>" });
+  const html = g.toDeckHtml(plan, "plain", "<svg></svg>", {}, new Date("2026-12-01"));
+  assert.ok(html.includes("2026-12-01") && !html.includes("undefined"));
+  assert.equal((html.match(/<script/g) ?? []).length, 1, "only the page's own key handler runs");
+  assert.ok(!html.includes("<img src=x") && html.includes("&lt;img"));
+  assert.ok((html.match(/class="slide/g) ?? []).length >= 9);
+  assert.ok(!/https?:\/\//.test(html.replace(/<svg[\s\S]*?<\/svg>/g, "")), "no external links or assets");
+  for (const e of g.EXAMPLES) assert.ok(g.toDeckHtml(g.buildPlan(e.profile), "tech", "<svg></svg>").length > 2000, e.id);
+});
+
+test("share links round-trip and reject rubbish", () => {
+  const plan = g.buildPlan({ ...ex("clinical"), name: "Café – 患者 \u{1F600}" });
+  const x = { profile: plan.profile, overrides: { requestsPerDay: 1234 }, extras: { value: { hourlyCost: 77 }, ready: { d1: 3, s1: 2 }, cloud: "gcp" } };
+  const back = g.decodeShare(g.encodeShare(x));
+  assert.equal(back.profile.name, "Café – 患者 \u{1F600}");
+  assert.deepEqual(back.profile, plan.profile);
+  assert.equal(back.overrides.requestsPerDay, 1234);
+  assert.equal(back.extras.cloud, "gcp");
+  assert.equal(back.extras.value.hourlyCost, 77);
+  assert.equal(g.decodeShare("not base64 at all!!"), null);
+  assert.equal(g.decodeShare(""), null);
+  const evil = btoa(JSON.stringify({ v: 1, p: { goals: ["<script>"], sensitivity: "bogus" }, o: { price: "x", calls: "y", requestsPerDay: 5 }, e: { value: { hourlyCost: "1e999", x: 3 }, ready: { d1: 99, d2: 2 }, cloud: "evil" } }));
+  const ok = g.decodeShare(evil);
+  assert.deepEqual(ok.profile.goals, ["qa"]);
+  assert.equal(ok.profile.sensitivity, "internal");
+  assert.deepEqual(Object.keys(ok.overrides), ["requestsPerDay"]);
+  assert.equal(ok.extras.cloud, "aws");
+  assert.deepEqual(ok.extras.ready, { d2: 2 });
+  assert.equal(g.codeFromHash("#plan=abc_DEF-1"), "abc_DEF-1");
+  assert.equal(g.codeFromHash("#other"), null);
+  assert.ok(g.encodeShare(x).length < 3000, "links stay a reasonable length");
+});
+
+test("every new engine survives random interviews", () => {
+  const r = rng(2024);
+  for (let i = 0; i < 300; i++) {
+    const plan = g.buildPlan(randomProfile(r));
+    const v = g.computeValue(plan, g.defaultValueInputs(plan));
+    for (const k of ["monthlyBenefit", "netMonthly", "threeYearNet", "roi3"]) assert.ok(Number.isFinite(v[k]), k);
+    const c = g.assessCompliance(plan);
+    assert.ok(["high", "limited", "minimal"].includes(c.tier) && c.obligations.length && c.reasons.length);
+    assert.ok(g.buildThreatModel(plan).stride.length >= 1);
+    assert.ok(g.buildEvalPlan(plan).metrics.length >= 3);
+    assert.ok(g.buildSequence(plan).steps.length >= 3);
+    for (const cloud of ["aws", "azure", "gcp"]) assert.ok(!g.toTerraform(plan, cloud).includes("undefined"));
+    assert.ok(g.buildShortlist(plan).length >= 3);
+    assert.ok(g.toDeckHtml(plan, "plain", "").length > 1000);
+  }
+});
+
 test("hundreds of random interviews all produce a complete, finite plan", () => {
   const r = rng(2026);
   for (let i = 0; i < 400; i++) {
@@ -366,7 +580,7 @@ test("hundreds of random interviews all produce a complete, finite plan", () => 
   }
 });
 test("every starter example builds a plan that matches its description", () => {
-  assert.equal(g.EXAMPLES.length, 9);
+  assert.equal(g.EXAMPLES.length, 22);
   const first = (id) => g.buildPlan(g.EXAMPLES.find((e) => e.id === id).profile).archetypes[0].id;
   assert.equal(first("support"), "rag");
   assert.equal(first("invoices"), "docproc");

@@ -22,6 +22,7 @@ export interface Question {
 export interface Profile {
   name: string;
   summary: string;
+  industry: string;
   goals: string[];
   users: string;
   volume: string;
