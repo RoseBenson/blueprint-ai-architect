@@ -8,12 +8,12 @@ type leaves your computer.
 
 - **A guided interview.** Sixteen short questions about your goal, data, constraints and team, each worded for business readers or for engineers.
 - **A recommended solution.** Twelve solution patterns (knowledge assistant, document processing, workflow agent, writing assistant, classification and routing, forecasting, image analysis, voice, search and recommendation, code assistant, data questions in plain English, anomaly detection) are scored against your goals. The best one leads, and up to two supporting patterns join it.
-- **An architecture diagram.** Built from a library of 41 parts across six layers plus governance. Select any part to see what it does, what it connects to and how to get it. Export as SVG, PNG or Mermaid text.
+- **An architecture diagram.** Built from a library of 42 parts across six layers plus governance. Select any part to see what it does, what it connects to and how to get it. Export as SVG, PNG or Mermaid text.
 - **Cost and effort estimates.** Monthly running cost (likely, low and high), build effort, first-year total and cost per request. Every assumption is editable and the figures recalculate live. Model prices are placeholders to replace with current supplier pricing.
 - **Risks and decisions.** Twenty-one risks, each switched on or off and rated by your answers, with a plain fix. Key decisions (where it runs, model size, how it learns your information, autonomy, build or buy) come with the reasoning and an alternative. Contradictory answers are flagged.
 - **A phased roadmap.** Discover, prove it, pilot, harden, scale, with durations shaped by your timeline and team and an exit test for each phase.
 - **A proposal to share.** One formatted document: download as HTML or Markdown, or print to PDF.
-- **Ask the architect.** A library of 37 short guides on choosing, building and running AI, searchable, with a chat that answers from your own plan when the question is about it.
+- **Ask the architect.** A library of 41 short guides on choosing, building and running AI, searchable, with a chat that answers from your own plan when the question is about it.
 - **Plain English or Technical.** One switch changes the wording everywhere, including the exported document.
 
 ## How it works, honestly

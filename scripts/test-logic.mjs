@@ -88,7 +88,7 @@ test("a partial, wrong or hostile profile is repaired into a full valid one", ()
 
 console.log("recommendation");
 test("each single goal leads to its own pattern", () => {
-  const want = { qa: "rag", extract: "docproc", automate: "agent", generate: "copilot", classify: "classifier", predict: "ml", vision: "vision", voice: "voice", search: "recsys", code: "codeassist", analyse: "bi", detect: "anomaly" };
+  const want = { qa: "rag", extract: "docproc", automate: "agent", generate: "copilot", classify: "classifier", predict: "ml", vision: "vision", voice: "voice", search: "recsys", code: "codeassist", analyse: "bi", detect: "anomaly", translate: "translate", moderate: "moderation", research: "research", coach: "coach", summarise: "summarise" };
   for (const [goal, id] of Object.entries(want)) assert.equal(g.buildPlan({ goals: [goal] }).archetypes[0].id, id, goal);
 });
 test("several goals give a main pattern plus up to two supporting ones, and no repeats", () => {
@@ -323,6 +323,20 @@ test("related topics offered next are real and exclude the answer itself", () =>
 });
 
 console.log("robustness");
+test("the new patterns bring their own parts, risks and costs", () => {
+  const ids = (goal, p = {}) => new Set(g.buildPlan({ goals: [goal], ...p }).components.map((c) => c.id));
+  assert.ok(ids("coach").has("memory") && ids("coach").has("vector-db"));
+  assert.ok(ids("research").has("agent-runtime") && ids("research").has("search-index"));
+  assert.ok(ids("summarise").has("speech") && ids("summarise").has("workflow-engine"));
+  assert.ok(ids("translate").has("ui-review") && ids("moderate").has("audit"));
+  const risk = (goal, p = {}) => g.buildPlan({ goals: [goal], ...p }).risks.map((r) => r.id);
+  assert.ok(risk("translate", { languages: "many" }).includes("language"));
+  assert.ok(risk("summarise").includes("consent"));
+  assert.ok(risk("research").includes("injection"));
+  assert.ok(risk("moderate", { stakes: "high" }).includes("bias"));
+  assert.ok(g.buildPlan({ goals: ["summarise"] }).cost.lines.some((l) => l.label === "Per-use engines"), "transcription is a per-use cost");
+  assert.ok(g.buildPlan({ goals: ["research"], volume: "medium" }).cost.monthlyLikely > g.buildPlan({ goals: ["coach"], volume: "medium" }).cost.monthlyLikely, "multi-step research costs more than coaching");
+});
 test("hundreds of random interviews all produce a complete, finite plan", () => {
   const r = rng(2026);
   for (let i = 0; i < 400; i++) {
@@ -335,7 +349,7 @@ test("hundreds of random interviews all produce a complete, finite plan", () => 
   }
 });
 test("every starter example builds a plan that matches its description", () => {
-  assert.equal(g.EXAMPLES.length, 7);
+  assert.equal(g.EXAMPLES.length, 9);
   const first = (id) => g.buildPlan(g.EXAMPLES.find((e) => e.id === id).profile).archetypes[0].id;
   assert.equal(first("support"), "rag");
   assert.equal(first("invoices"), "docproc");
@@ -343,6 +357,8 @@ test("every starter example builds a plan that matches its description", () => {
   assert.equal(first("analytics"), "bi");
   assert.equal(g.buildPlan(g.EXAMPLES.find((e) => e.id === "clinical").profile).decisions.find((x) => x.id === "deployment").choice, "Private cloud endpoints");
   assert.ok(g.buildPlan(g.EXAMPLES.find((e) => e.id === "voice").profile).archetypes.some((a) => a.id === "voice"));
+  assert.equal(first("meetings"), "summarise");
+  assert.equal(first("moderation"), "moderation");
 });
 
 console.log(`\n${passed} tests passed${process.exitCode ? ", some FAILED" : ""}`);

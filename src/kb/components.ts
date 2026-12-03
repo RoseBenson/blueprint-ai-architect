@@ -1,7 +1,7 @@
 import { d, type Component } from "./types";
 
 /** Where requests go after the orchestration layer. Shared by the app orchestrator and the agent runtime. */
-const BRAIN_TO = ["guardrails", "cache", "router", "llm", "llm-small", "embed", "reranker", "vector-db", "search-index", "sql-engine", "tools", "speech", "vision-model", "ml-model", "ui-review"];
+const BRAIN_TO = ["guardrails", "cache", "router", "llm", "llm-small", "embed", "reranker", "vector-db", "search-index", "sql-engine", "tools", "speech", "vision-model", "ml-model", "memory", "ui-review"];
 
 export const COMPONENTS: Component[] = [
   // ---- people ----
@@ -88,6 +88,9 @@ export const COMPONENTS: Component[] = [
   { id: "sql-engine", name: "Safe data-question layer", layer: "knowledge", to: ["warehouse"],
     desc: d("Translates a plain-English question into a database query, within strict limits.", "A semantic layer plus a text-to-SQL service with read-only access, schema pruning, query validation and row limits."),
     options: d("Define business terms such as 'revenue' once, so the AI cannot invent its own meaning.", "Expose a curated semantic model rather than raw schemas; validate and cost-check generated SQL before running.") },
+  { id: "memory", name: "Conversation memory", layer: "knowledge", to: [],
+    desc: d("Remembers what a person has said and achieved, so it can carry on where they left off.", "A store for conversation history, user profiles and long-term preferences, with summarisation and retention rules."),
+    options: d("Keep only what you need, tell people what is remembered and let them clear it.", "Scope memory per user with explicit retention and deletion; summarise rather than replay full transcripts; treat it as personal data.") },
   { id: "feature-store", name: "Prepared data for models", layer: "knowledge", to: ["warehouse"],
     desc: d("Cleaned, consistent inputs prepared once and reused for training and for live predictions.", "A feature pipeline or store that guarantees train/serve consistency."),
     options: d("For a first model, a well-kept table is plenty.", "Begin with versioned SQL views; adopt a feature store only when several models share features.") },

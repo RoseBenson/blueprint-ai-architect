@@ -19,6 +19,11 @@ export const QUESTIONS: Question[] = [
       { id: "code", label: "Help people write or review code", hint: d("Coding help, code review, migrations.", "Code generation, review and refactoring assistants.") },
       { id: "analyse", label: "Let people ask questions of our data", hint: d("Ask in English, get a chart or number.", "Natural-language to SQL over a governed warehouse.") },
       { id: "detect", label: "Spot fraud, faults or unusual behaviour", hint: d("Catch the odd one out early.", "Anomaly and fraud detection on events and metrics.") },
+      { id: "translate", label: "Translate or localise content", hint: d("Websites, manuals and replies in other languages.", "Machine translation with terminology control and human review.") },
+      { id: "moderate", label: "Check content against your rules", hint: d("Spot posts, uploads or messages that break your policy.", "Content moderation and policy classification with appeals.") },
+      { id: "research", label: "Research a topic across many sources", hint: d("Gather, compare and summarise findings, with sources.", "Multi-source research agents with grounded citations.") },
+      { id: "coach", label: "Coach, tutor or guide people", hint: d("Personalised learning, onboarding or advice.", "Conversational tutoring with memory and pedagogical constraints.") },
+      { id: "summarise", label: "Summarise meetings, calls or long documents", hint: d("Turn recordings and long text into notes and actions.", "Transcription plus summarisation and action-item extraction.") },
     ],
   },
   {
