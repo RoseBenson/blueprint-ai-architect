@@ -1,0 +1,50 @@
+import { useEffect, useState } from "react";
+import { RESULT_TABS, store, usePlan, useStore } from "../store";
+import CostView from "./CostView";
+import DiagramView from "./DiagramView";
+import DocView from "./DocView";
+import Overview from "./Overview";
+import { RisksView, RoadmapView } from "./RisksView";
+
+export default function Results() {
+  const s = useStore();
+  const plan = usePlan();
+  const [saved, setSaved] = useState(false);
+  const isSaved = !!s.currentId && s.saved.some((x) => x.id === s.currentId);
+  useEffect(() => { if (saved) { const t = setTimeout(() => setSaved(false), 2000); return () => clearTimeout(t); } }, [saved]);
+  const highs = plan.risks.filter((r) => r.level === "high").length;
+
+  return (
+    <div className="results">
+      <header className="results-head">
+        <div className="grow">
+          <p className="eyebrow">Your architecture</p>
+          <h1>{plan.profile.name}</h1>
+          {plan.profile.summary && <p className="lead-sm">{plan.profile.summary}</p>}
+        </div>
+        <div className="row-gap">
+          <button className="btn" onClick={() => store.edit()}>Change my answers</button>
+          <button className="btn primary" onClick={() => { store.save(); setSaved(true); }}>{saved ? "Saved" : isSaved ? "Save changes" : "Save this plan"}</button>
+          <button className="btn quiet" onClick={() => store.start()}>New project</button>
+        </div>
+      </header>
+
+      <nav className="subtabs" role="tablist" aria-label="Plan sections">
+        {RESULT_TABS.map((t) => (
+          <button key={t.id} role="tab" aria-selected={s.tab === t.id} className={s.tab === t.id ? "on" : ""} onClick={() => store.setTab(t.id)}>
+            {t.label}{t.id === "risks" && highs > 0 && <i className="badge">{highs}</i>}
+          </button>
+        ))}
+      </nav>
+
+      <div role="tabpanel" className="tabpanel">
+        {s.tab === "overview" && <Overview plan={plan} mode={s.mode} />}
+        {s.tab === "architecture" && <DiagramView plan={plan} mode={s.mode} />}
+        {s.tab === "cost" && <CostView plan={plan} mode={s.mode} />}
+        {s.tab === "risks" && <RisksView plan={plan} mode={s.mode} />}
+        {s.tab === "roadmap" && <RoadmapView plan={plan} mode={s.mode} />}
+        {s.tab === "document" && <DocView plan={plan} mode={s.mode} />}
+      </div>
+    </div>
+  );
+}

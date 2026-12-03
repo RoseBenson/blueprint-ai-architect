@@ -143,6 +143,14 @@ test("the diagram places every part once, with no overlaps, and links only real 
     assert.ok(lay.edges.length >= 1, "something is connected");
   }
 });
+test("every part name fits its box on at most two lines without losing a word", () => {
+  for (const c of g.COMPONENTS) {
+    const lines = g.wrap(c.name);
+    assert.ok(lines.length <= 2, c.name);
+    assert.equal(lines.join(" "), c.name, "no words dropped: " + c.name);
+    for (const l of lines) assert.ok(l.length <= 24, `${c.name}: "${l}" too long for the box`);
+  }
+});
 test("a model chooser replaces the direct links to the models", () => {
   const lay = g.layoutDiagram(g.buildPlan({ goals: ["qa"], volume: "large" }).components);
   assert.ok(lay.edges.some((e) => e.from === "router" && e.to === "llm"));

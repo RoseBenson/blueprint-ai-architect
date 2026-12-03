@@ -23,6 +23,7 @@ export function buildDoc(plan: Plan, mode: Mode, date = new Date()): Block[] {
   const { profile: p, cost } = plan;
   const main = plan.archetypes[0];
   const b: Block[] = [];
+  const highRisks = plan.risks.filter((r) => r.level === "high").length;
   b.push({ t: "h1", text: p.name });
   b.push({ t: "note", text: `AI solution architecture proposal. Prepared ${date.toISOString().slice(0, 10)}. Written for ${mode === "plain" ? "business readers" : "technical readers"}.` });
 
@@ -32,9 +33,9 @@ export function buildDoc(plan: Plan, mode: Mode, date = new Date()): Block[] {
   b.push({ t: "p", text: `We recommend a ${main.name.toLowerCase()}${also.length ? `, supported by ${also.join(" and ")}` : ""}. ${main.tagline[mode]}` });
   b.push({ t: "ul", items: [
     `Effort to a first production release: about ${cost.buildWeeks} person-weeks (${plan.complexity} complexity), around ${money(cost.buildCost)}.`,
-    `Running cost: about ${money(cost.monthlyLikely)} a month, likely between ${range(cost.monthlyLow, cost.monthlyHigh)}.`,
+    `Running cost: about ${money(cost.monthlyLikely)} a month, likely between ${money(cost.monthlyLow)} and ${money(cost.monthlyHigh)}.`,
     `First-year total: about ${money(cost.firstYear)}.`,
-    `${plan.risks.filter((r) => r.level === "high").length} high risks need an owner before launch.`,
+    highRisks === 0 ? "No high risks were identified, but every risk below still needs an owner." : `${highRisks} high ${highRisks === 1 ? "risk needs" : "risks need"} an owner before launch.`,
   ] });
   if (plan.flags.length) b.push({ t: "p", text: `Before committing, reconsider: ${plan.flags.slice(0, 3).map((f) => f.title.toLowerCase()).join("; ")}.` });
 

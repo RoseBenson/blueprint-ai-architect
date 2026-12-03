@@ -63,7 +63,7 @@ function planAnswer(q: string, plan: Plan, mode: Mode): Answer | null {
   const c = plan.cost;
   const p = plan.profile;
   if (has("how much", "cost", "price", "budget", "expensive", "estimate") && has("my", "our", "this", "plan", "project", p.name.toLowerCase().split(" ")[0]))
-    return { kind: "plan", title: "What it is likely to cost", text: `About ${money(c.monthlyLikely)} a month to run, probably between ${range(c.monthlyLow, c.monthlyHigh)}, plus roughly ${money(c.buildCost)} to build (${c.buildWeeks} person-weeks). The biggest line is ${[...c.lines].sort((a, b) => b.monthly - a.monthly)[0].label.toLowerCase()}.`, more: ["cost-drivers", "router"] };
+    return { kind: "plan", title: "What it is likely to cost", text: `About ${money(c.monthlyLikely)} a month to run, probably between ${money(c.monthlyLow)} and ${money(c.monthlyHigh)}, plus roughly ${money(c.buildCost)} to build (${c.buildWeeks} person-weeks). The biggest line is ${[...c.lines].sort((a, b) => b.monthly - a.monthly)[0].label.toLowerCase()}.`, more: ["cost-drivers", "router"] };
   if (has("risk", "danger", "dangerous", "worry", "worried") && has("my", "our", "this", "plan", "project"))
     return { kind: "plan", title: "Your biggest risks", text: plan.risks.slice(0, 3).map((r) => `${r.title}: ${r.fix[mode]}`).join("\n\n"), more: ["guardrails", "human-in-loop"] };
   if (has("how long", "timeline", "schedule", "when", "weeks", "phases", "roadmap") && has("my", "our", "this", "plan", "project", "take", "long"))
