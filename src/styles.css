@@ -242,3 +242,16 @@ input:focus, textarea:focus { border-color: var(--accent); outline: none; box-sh
   .doc { border: 0; box-shadow: none; padding: 0; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Plan comparison */
+.cmp { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cmp th, .cmp td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line, #1e2b40); vertical-align: top; }
+.cmp thead th { font-size: 13px; color: #9fb3cc; }
+.cmp tbody th { font-weight: 600; width: 22%; color: #c7d6ea; }
+.cmp td.win { color: #86efac; font-weight: 600; }
+.cmp td small { font-weight: 400; color: #6ee7b7; }
+.vs { color: #7e92ad; font-weight: 400; font-size: .8em; }
+.compare h4 { margin: 12px 0 4px; font-size: 13px; color: #9fb3cc; }
+ul.plain { margin: 0; padding-left: 18px; }
+.pick { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #9fb3cc; cursor: pointer; }
+.pick input { width: 18px; height: 18px; }

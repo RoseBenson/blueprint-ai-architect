@@ -11,7 +11,7 @@ const dir = mkdtempSync(join(tmpdir(), "architect-"));
 const out = join(dir, "logic.mjs");
 await build({
   stdin: {
-    contents: ["plan", "cost", "diagram", "doc", "ask", "format"].map((m) => `export * from "./src/engine/${m}";`).join("") +
+    contents: ["plan", "cost", "diagram", "doc", "ask", "format", "compare"].map((m) => `export * from "./src/engine/${m}";`).join("") +
       ["archetypes", "components", "questions", "risks", "topics", "examples", "types"].map((m) => `export * from "./src/kb/${m}";`).join(""),
     resolveDir: root, loader: "ts",
   },
@@ -336,6 +336,18 @@ test("the new patterns bring their own parts, risks and costs", () => {
   assert.ok(risk("moderate", { stakes: "high" }).includes("bias"));
   assert.ok(g.buildPlan({ goals: ["summarise"] }).cost.lines.some((l) => l.label === "Per-use engines"), "transcription is a per-use cost");
   assert.ok(g.buildPlan({ goals: ["research"], volume: "medium" }).cost.monthlyLikely > g.buildPlan({ goals: ["coach"], volume: "medium" }).cost.monthlyLikely, "multi-step research costs more than coaching");
+});
+test("comparing two plans lists what differs", () => {
+  const a = g.buildPlan({ goals: ["qa"], volume: "small" });
+  const b = g.buildPlan({ goals: ["qa", "automate"], volume: "large", integration: "actions" });
+  const same = g.comparePlans(a, a);
+  assert.equal(same.onlyA.length + same.onlyB.length + same.risksA.length + same.risksB.length + same.decisionChanges.length, 0);
+  const x = g.comparePlans(a, b);
+  assert.ok(x.onlyB.length > 0, "the bigger plan has parts the smaller one lacks");
+  assert.ok(x.shared.length > 0 && x.sharedRisks.length > 0);
+  const y = g.comparePlans(b, a);
+  assert.deepEqual(x.onlyA, y.onlyB);
+  assert.deepEqual(x.risksB, y.risksA);
 });
 test("hundreds of random interviews all produce a complete, finite plan", () => {
   const r = rng(2026);
