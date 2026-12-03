@@ -5,7 +5,7 @@ import type { CostAssumptions, Mode } from "../kb/types";
 import { store, useStore } from "../store";
 
 interface NumProps { label: string; hint?: string; value: number; step?: number; min?: number; max?: number; prefix?: string; suffix?: string; onChange: (v: number) => void }
-function Num({ label, hint, value, step = 1, min = 0, max = 1e9, prefix, suffix, onChange }: NumProps) {
+export function Num({ label, hint, value, step = 1, min = 0, max = 1e9, prefix, suffix, onChange }: NumProps) {
   return (
     <label className="num">
       <span>{label}{hint && <small>{hint}</small>}</span>

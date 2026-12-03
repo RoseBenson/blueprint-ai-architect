@@ -11,7 +11,7 @@ const dir = mkdtempSync(join(tmpdir(), "architect-"));
 const out = join(dir, "logic.mjs");
 await build({
   stdin: {
-    contents: ["plan", "cost", "diagram", "doc", "ask", "format", "compare", "compliance", "value", "readiness", "security", "evalplan", "vendors", "sequence", "iac", "deck", "share"].map((m) => `export * from "./src/engine/${m}";`).join("") +
+    contents: 'export * from "./src/ai";' + ["plan", "cost", "diagram", "doc", "ask", "format", "compare", "compliance", "value", "readiness", "security", "evalplan", "vendors", "sequence", "iac", "deck", "share"].map((m) => `export * from "./src/engine/${m}";`).join("") +
       ["archetypes", "components", "questions", "risks", "topics", "examples", "types", "industries", "readiness", "vendors"].map((m) => `export * from "./src/kb/${m}";`).join(""),
     resolveDir: root, loader: "ts",
   },
@@ -22,6 +22,7 @@ rmSync(dir, { recursive: true, force: true });
 
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; console.log("  ok   ", name); } catch (e) { console.error("  FAIL ", name, "\n       ", e.message); process.exitCode = 1; } };
+const atest = async (name, fn) => { try { await fn(); passed++; console.log("  ok   ", name); } catch (e) { console.error("  FAIL ", name, "\n       ", e.message); process.exitCode = 1; } };
 
 // a small seeded random generator so the fuzz tests are repeatable
 const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
@@ -425,6 +426,10 @@ test("business case maths is consistent and honest about weak cases", () => {
   assert.ok(g.computeValue(plan, { ...v0, hourlyCost: v0.hourlyCost * 2 }).monthlyBenefit > r.monthlyBenefit);
   assert.ok(g.computeValue(plan, { ...v0, adoptionPct: 200 }).monthlyBenefit <= g.computeValue(plan, { ...v0, adoptionPct: 100 }).monthlyBenefit + 1e-6, "adoption is capped at 100%");
   assert.ok(g.computeValue(planOf("fraud"), g.defaultValueInputs(planOf("fraud"))).lossDriven);
+  assert.ok(r.launchMonth >= 1 && r.payback > r.launchMonth, "nothing pays back before it goes live");
+  assert.ok(r.curve[0] < 0 && r.curve[r.launchMonth - 1] < 0, "the build is paid for first");
+  assert.ok(g.computeValue(plan, { ...v0, realisationPct: 100 }).monthlyBenefit > g.computeValue(plan, { ...v0, realisationPct: 25 }).monthlyBenefit);
+  assert.ok(r.monthlyBenefit < g.computeValue(plan, { ...v0, realisationPct: 100 }).monthlyBenefit, "default assumes only part of saved time is banked");
   const be = r.breakEvenAdoption;
   assert.ok(be === null || (be >= 0 && be <= 100));
   assert.ok(g.defaultValueInputs(planOf("coding")).hourlyCost > g.defaultValueInputs(planOf("shopping")).hourlyCost, "sector sets the hourly cost");
@@ -566,6 +571,68 @@ test("every new engine survives random interviews", () => {
     assert.ok(g.buildShortlist(plan).length >= 3);
     assert.ok(g.toDeckHtml(plan, "plain", "").length > 1000);
   }
+});
+
+await atest("optional AI layer only calls out when asked, and validates what comes back", async () => {
+  const calls = [];
+  const fake = (reply, status = 200) => async (url, init) => { calls.push({ url, init }); return { ok: status === 200, status, json: async () => ({ content: [{ type: "text", text: reply }] }) }; };
+  // nothing is sent without a key
+  await assert.rejects(() => g.callModel("", "s", "u", 100, fake("x")), /API key/);
+  assert.equal(calls.length, 0);
+  // the request goes only to the model API, with the key in a header and not in the body
+  const out = await g.callModel("sk-test", "SYS", "USER", 100, fake("hello"));
+  assert.equal(out, "hello");
+  assert.equal(calls[0].url, g.AI_ENDPOINT);
+  assert.ok(calls[0].url.startsWith("https://api.anthropic.com/"));
+  assert.equal(calls[0].init.headers["x-api-key"], "sk-test");
+  assert.ok(!calls[0].init.body.includes("sk-test"));
+  const body = JSON.parse(calls[0].init.body);
+  assert.equal(body.model, g.AI_MODEL);
+  assert.equal(body.system, "SYS");
+  // errors become readable messages
+  await assert.rejects(() => g.callModel("k", "s", "u", 10, fake("", 401)), /rejected that key/);
+  await assert.rejects(() => g.callModel("k", "s", "u", 10, fake("", 429)), /rate limiting/);
+  await assert.rejects(() => g.callModel("k", "s", "u", 10, async () => { throw new Error("offline"); }), /Could not reach/);
+  await assert.rejects(() => g.callModel("k", "s", "u", 10, async () => ({ ok: true, status: 200, json: async () => ({ content: [] }) })), /empty reply/);
+  // intake keeps only real option ids, even if the reply is wrapped in prose or hostile
+  const good = '```json\n{"name":"Claims bot","summary":"Speed up claims.","goals":["classify","bogus","extract"],"industry":"insurance","stakes":"high","volume":"nonsense","knowledge":"docs","__proto__":{"x":1}}\n```';
+  const parsed = g.parseIntake(good);
+  assert.deepEqual(parsed.goals, ["classify", "extract"]);
+  assert.equal(parsed.industry, "insurance");
+  assert.equal(parsed.stakes, "high");
+  assert.ok(!("volume" in parsed) && !("knowledge" in parsed), "invalid answers are dropped");
+  assert.equal(g.parseIntake("no json here"), null);
+  assert.equal(g.parseIntake("{}"), null);
+  assert.equal(g.parseIntake("[1,2]"), null);
+  const filled = await g.intake("We are an insurer processing motor claims every day.", "k", fake('{"goals":["classify"],"industry":"insurance"}'));
+  assert.deepEqual(filled.goals, ["classify"]);
+  await assert.rejects(() => g.intake("x", "k", fake("sorry, I cannot")), /could not be turned/);
+  // the critique sends a compact summary of the plan and nothing like the stored plans or notes
+  const plan = planOf("claims");
+  const prompt = g.critiquePrompt(plan);
+  assert.ok(prompt.includes(plan.profile.name) && prompt.includes("Estimated cost") && prompt.length < 3000);
+  const before = calls.length;
+  const text = await g.critique(plan, "k", fake("Strengths: fine."));
+  assert.equal(text, "Strengths: fine.");
+  assert.equal(calls.length, before + 1);
+  assert.ok(JSON.parse(calls[calls.length - 1].init.body).messages[0].content === prompt);
+});
+
+test("the proposal document carries every new section and stays safe to open", () => {
+  const plan = planOf("coding");
+  const extras = { value: { hourlyCost: 88 }, ready: Object.fromEntries(g.STATEMENTS.map((s) => [s.id, 2])), cloud: "aws" };
+  const blocks = g.buildDoc(plan, "plain", new Date("2026-12-01"), extras);
+  const heads = blocks.filter((b) => b.t === "h2").map((b) => b.text);
+  for (const h of ["Business case", "Regulation and compliance", "Security threat model", "Evaluation plan", "How one request moves through the system", "Example products to evaluate", "Readiness", "Roadmap"]) assert.ok(heads.includes(h), h);
+  const noReady = g.buildDoc(plan, "plain", new Date(), { value: {}, ready: {}, cloud: "aws" }).filter((b) => b.t === "h2").map((b) => b.text);
+  assert.ok(!noReady.includes("Readiness"), "readiness appears only once answered");
+  const md = g.toMarkdown(blocks);
+  assert.ok(md.includes("sequenceDiagram") && md.includes("LLM01"));
+  assert.ok(!md.includes("undefined") && !md.includes("NaN"));
+  const html = g.toHtml(g.buildDoc(g.buildPlan({ ...ex("coding"), name: "<script>x</script>" }), "tech", new Date(), extras), "<svg></svg>", "T");
+  assert.ok(!html.includes("<script>x"), "names are escaped");
+  assert.ok(!/<script/i.test(html), "the proposal page has no scripts");
+  for (const e of g.EXAMPLES) { const m = g.toMarkdown(g.buildDoc(g.buildPlan(e.profile), "plain")); assert.ok(!m.includes("undefined") && !m.includes("NaN"), e.id); }
 });
 
 test("hundreds of random interviews all produce a complete, finite plan", () => {

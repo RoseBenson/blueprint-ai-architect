@@ -1,4 +1,14 @@
 import { toMermaid } from "./diagram";
+import { assessCompliance } from "./compliance";
+import { buildEvalPlan } from "./evalplan";
+import { assessReadiness } from "./readiness";
+import { buildThreatModel } from "./security";
+import { buildSequence, toMermaidSequence } from "./sequence";
+import { emptyExtras, type Extras } from "./share";
+import { computeValue, defaultValueInputs } from "./value";
+import { buildShortlist, hostingNote } from "./vendors";
+import { VENDORS_REVIEWED } from "../kb/vendors";
+import { industryById } from "../kb/industries";
 import { money, range } from "./format";
 import type { Plan } from "./plan";
 import { QUESTIONS, optionLabel } from "../kb/questions";
@@ -19,10 +29,11 @@ function answerLabel(plan: Plan, qid: (typeof QUESTIONS)[number]["id"]): string 
 }
 
 /** The whole proposal as plain blocks. The wording follows the chosen audience. */
-export function buildDoc(plan: Plan, mode: Mode, date = new Date()): Block[] {
+export function buildDoc(plan: Plan, mode: Mode, date = new Date(), extras: Extras = emptyExtras()): Block[] {
   const { profile: p, cost } = plan;
   const main = plan.archetypes[0];
   const b: Block[] = [];
+  const ind = industryById(p.industry);
   const highRisks = plan.risks.filter((r) => r.level === "high").length;
   b.push({ t: "h1", text: p.name });
   b.push({ t: "note", text: `AI solution architecture proposal. Prepared ${date.toISOString().slice(0, 10)}. Written for ${mode === "plain" ? "business readers" : "technical readers"}.` });
@@ -71,8 +82,74 @@ export function buildDoc(plan: Plan, mode: Mode, date = new Date()): Block[] {
   b.push({ t: "p", text: `One-off build: about ${cost.buildWeeks} person-weeks at ${money(plan.assumptions.weeklyRate)} a week, roughly ${money(cost.buildCost)}.` });
   b.push({ t: "note", text: "These are planning estimates from stated assumptions, not quotes. Model prices are placeholders: check current supplier pricing and adjust the assumptions." });
 
+  const val = computeValue(plan, { ...defaultValueInputs(plan), ...extras.value });
+  const usd = (n: number) => money(Math.abs(n));
+  b.push({ t: "h2", text: "Business case" });
+  b.push({ t: "table", head: ["Measure", "Cautious", "Likely", "Optimistic"], rows: [
+    ["Benefit per month", ...val.scenarios.map((s) => usd(s.benefit))],
+    ["Running cost per month", ...val.scenarios.map((s) => usd(s.running))],
+    ["Net per month", ...val.scenarios.map((s) => (s.net < 0 ? "-" : "") + usd(s.net))],
+    ["Pays back (month, counted from the start)", ...val.scenarios.map((s) => (s.payback === null ? "Not within three years" : String(s.payback)))],
+    ["Net over three years", ...val.scenarios.map((s) => (s.threeYear < 0 ? "-" : "") + usd(s.threeYear))],
+  ] });
+  b.push({ t: "note", text: val.lossDriven ? "This kind of system usually pays back through avoided losses or extra sales rather than saved time. The benefit shown uses cautious defaults and should be replaced with your own figures." : "The benefit is based on editable assumptions about how many tasks it handles, how much time each saves and what that time costs. Replace the defaults with your own measurements." });
+
   b.push({ t: "h2", text: "Risks and how to handle them" });
   b.push({ t: "table", head: ["Level", "Risk", "Why it matters", "What to do"], rows: plan.risks.map((r) => [LEVEL[r.level], r.title, r.why[mode], r.fix[mode]]) });
+
+  const comp = assessCompliance(plan);
+  const tierName = { high: "High-risk", limited: "Limited-risk (transparency duties)", minimal: "Minimal-risk" }[comp.tier];
+  b.push({ t: "h2", text: "Regulation and compliance" });
+  b.push({ t: "p", text: `Likely EU AI Act category: ${tierName}.` });
+  b.push({ t: "ul", items: comp.reasons.map((r) => `${r.certainty === "likely" ? "Likely" : "Possible"}: ${r.text[mode]}`) });
+  b.push({ t: "p", text: comp.roles[mode] });
+  b.push({ t: "p", text: comp.prohibited[mode] });
+  b.push({ t: "table", head: ["What the category requires", "In practice"], rows: comp.obligations.map((o) => [o.title, o.text[mode]]) });
+  if (comp.regs.length) {
+    b.push({ t: "h3", text: `Sector rules: ${ind.label}` });
+    b.push({ t: "table", head: ["Rule", "Why it applies", "What to do"], rows: comp.regs.map((r) => [r.name, r.scope[mode], r.actions[mode]]) });
+  }
+  b.push({ t: "h3", text: "Frameworks and standards" });
+  b.push({ t: "table", head: ["Framework", "Need", "Control", "Status in this design"], rows: comp.frameworks.flatMap((f) => f.controls.map((c) => [f.name, f.need, `${c.ref}: ${c.text[mode]}`, c.status === "design" ? "Covered by a part of the design" : c.status === "add" ? "Add the part" : "Organisational action"])) });
+  b.push({ t: "h3", text: "Before launch" });
+  b.push({ t: "table", head: ["Action", "Status", "What it means"], rows: comp.checklist.map((c) => [c.title, c.status === "in design" ? "In the design" : "To do", c.text[mode]]) });
+  b.push({ t: "note", text: "This section is guidance drawn from a rule-based tool. It is not legal advice, and laws and application dates change. Confirm with your legal and compliance advisers." });
+
+  const tm = buildThreatModel(plan);
+  b.push({ t: "h2", text: "Security threat model" });
+  if (tm.owasp.length) b.push({ t: "table", head: ["Level", "Threat", "Why it matters", "What to do"], rows: tm.owasp.map((t) => [LEVEL[t.level], `${t.code} ${t.title}`, t.why[mode], t.fix[mode]]) });
+  b.push({ t: "table", head: ["Level", "Where", "Kind", "Threat", "What to do"], rows: tm.stride.map((r) => [LEVEL[r.level], r.element, r.kind, r.threat[mode], r.fix[mode]]) });
+  for (const n of tm.notes) b.push({ t: "note", text: n[mode] });
+
+  const ep = buildEvalPlan(plan);
+  b.push({ t: "h2", text: "Evaluation plan" });
+  b.push({ t: "p", text: `Build a test set of at least ${ep.testSetSize} cases, with at least ${ep.perSlice} in each group below.` });
+  b.push({ t: "ul", items: ep.slices });
+  b.push({ t: "table", head: ["Measure", "Starting target", "How it is measured"], rows: ep.metrics.map((m) => [m.name, m.target, m.how[mode]]) });
+  b.push({ t: "h3", text: "Release gates" });
+  b.push({ t: "ul", items: ep.gates.map((g) => g[mode]) });
+  b.push({ t: "ul", items: ep.cadence.map((g) => g[mode]) });
+  b.push({ t: "p", text: ep.labelling[mode] });
+  b.push({ t: "note", text: ep.note[mode] });
+
+  const seq = buildSequence(plan);
+  b.push({ t: "h2", text: "How one request moves through the system" });
+  b.push({ t: "ol", items: seq.steps.filter((s) => s.kind !== "note").map((s) => `${seq.participants.find((x) => x.id === s.from)?.name ?? s.from} to ${seq.participants.find((x) => x.id === s.to)?.name ?? s.to}: ${s.text[mode]}`) });
+  b.push({ t: "code", text: toMermaidSequence(seq, mode) });
+
+  const short = buildShortlist(plan);
+  b.push({ t: "h2", text: "Example products to evaluate" });
+  b.push({ t: "p", text: hostingNote(plan)[mode] });
+  b.push({ t: "table", head: ["Part", "Examples to look at"], rows: short.filter((s) => s.products.length).map((s) => [s.label, s.products.map((x) => x.name).join("; ")]) });
+  b.push({ t: "note", text: `Examples only, last reviewed ${VENDORS_REVIEWED}. Products and terms change quickly: check current capabilities, pricing and data terms, and run your own test set before choosing.` });
+
+  const ready = assessReadiness(extras.ready, plan);
+  if (ready.verdict) {
+    b.push({ t: "h2", text: "Readiness" });
+    b.push({ t: "p", text: `${ready.verdict.title}. ${ready.verdict.text[mode]}` });
+    b.push({ t: "table", head: ["Area", "Score"], rows: ready.dims.map((x) => [x.label, x.pct === null ? "Not answered" : `${x.pct}%`]) });
+    if (ready.actions.length) b.push({ t: "ul", items: ready.actions.map((a) => `${a.dim}: ${a.fix[mode]}`) });
+  }
 
   b.push({ t: "h2", text: "Roadmap" });
   plan.roadmap.forEach((ph, i) => {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { EXAMPLES } from "../kb/examples";
 import { INDUSTRIES } from "../kb/industries";
+import { AiIntake } from "./AiPanel";
 import { InstallCard } from "./Install";
 import { STEPS, store, useStore } from "../store";
 
@@ -31,6 +32,7 @@ export default function Home() {
           <button className="btn primary big" onClick={() => store.start()}>Start the interview</button>
           {has && <button className="btn big" onClick={() => store.finish()}>Open my last plan</button>}
         </div>
+        <AiIntake />
         <p className="fine">Takes about five minutes. Runs entirely in your browser: nothing you type is sent anywhere.</p>
       </section>
 

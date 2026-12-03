@@ -11,6 +11,8 @@ export interface ValueInputs {
   minutesSaved: number;
   /** Share of people who actually use it, in percent. */
   adoptionPct: number;
+  /** Share of the saved time that turns into real savings or extra output, in percent. Saved minutes are rarely all banked. */
+  realisationPct: number;
   /** Fully loaded cost of an hour of the people's time. */
   hourlyCost: number;
   /** Mistakes, losses or incidents avoided each month. */
@@ -36,6 +38,7 @@ export function defaultValueInputs(plan: Plan): ValueInputs {
     humanSharePct: Math.max(1, Math.round((HUMAN[main.id] ?? 30) * vf)),
     minutesSaved: MINUTES[main.id] ?? 5,
     adoptionPct: plan.profile.users === "systems" ? 100 : 60,
+    realisationPct: 50,
     hourlyCost: industryById(plan.profile.industry).hourlyCost,
     errorsAvoided: 0,
     costPerError: 0,
@@ -44,6 +47,22 @@ export function defaultValueInputs(plan: Plan): ValueInputs {
 }
 
 export interface Scenario { label: string; benefit: number; running: number; build: number; net: number; payback: number | null; threeYear: number }
+
+/** Benefits take this many months to build up after launch, as people learn to use it. */
+export const RAMP_MONTHS = 3;
+
+/** Month-by-month cumulative position. Nothing is earned or spent on running until launch, and the build is paid for before it. */
+function simulate(benefit: number, running: number, build: number, launch: number) {
+  const curve: number[] = [];
+  let total = 0, spent = 0, earned = 0;
+  for (let m = 1; m <= 36; m++) {
+    if (m <= launch) { total -= build / launch; spent += build / launch; }
+    else { const b = benefit * Math.min(1, (m - launch) / RAMP_MONTHS); total += b - running; earned += b; spent += running; }
+    curve.push(total);
+  }
+  const i = curve.findIndex((v) => v >= 0);
+  return { curve, payback: i >= 0 ? i + 1 : null, roi: spent > 0 ? (earned - spent) / spent : 0 };
+}
 export interface ValueResult {
   timeValue: number;
   hoursSaved: number;
@@ -53,8 +72,10 @@ export interface ValueResult {
   running: number;
   netMonthly: number;
   build: number;
-  /** Months to earn back the build cost, or null if it never does. */
+  /** Months from the start of the project until it has paid back, or null if it does not within three years. */
   payback: number | null;
+  /** Month in which it goes live. */
+  launchMonth: number;
   threeYearNet: number;
   roi3: number;
   /** Adoption needed for the benefit to cover the running cost, in percent. */
@@ -65,35 +86,34 @@ export interface ValueResult {
   lossDriven: boolean;
 }
 
-const pay = (build: number, net: number) => (net > 0 ? Math.round((build / net) * 10) / 10 : null);
 
 export function computeValue(plan: Plan, v: ValueInputs): ValueResult {
   const adoption = Math.min(100, Math.max(0, v.adoptionPct)) / 100;
   const hoursSaved = Math.max(0, v.tasksPerMonth) * (Math.min(100, Math.max(0, v.humanSharePct)) / 100) * adoption * Math.max(0, v.minutesSaved) / 60;
-  const timeValue = hoursSaved * Math.max(0, v.hourlyCost);
+  const timeValue = hoursSaved * Math.max(0, v.hourlyCost) * (Math.min(100, Math.max(0, v.realisationPct)) / 100);
   const errorValue = Math.max(0, v.errorsAvoided) * Math.max(0, v.costPerError) * adoption;
   const otherValue = Math.max(0, v.otherMonthly);
   const monthlyBenefit = timeValue + errorValue + otherValue;
   const running = plan.cost.monthlyLikely;
   const build = plan.cost.buildCost;
   const netMonthly = monthlyBenefit - running;
+  const launchMonth = Math.max(1, Math.ceil(plan.roadmap.slice(0, 4).reduce((s, ph) => s + ph.weeks, 0) / 4.345));
   const scenario = (label: string, bf: number, rf: number, cf: number): Scenario => {
     const benefit = monthlyBenefit * bf, run = running * rf, b = build * cf;
-    const net = benefit - run;
-    return { label, benefit, running: run, build: b, net, payback: pay(b, net), threeYear: net * 36 - b };
+    const sim = simulate(benefit, run, b, launchMonth);
+    return { label, benefit, running: run, build: b, net: benefit - run, payback: sim.payback, threeYear: sim.curve[35] };
   };
-  const curve: number[] = [];
-  for (let m = 1; m <= 36; m++) curve.push(netMonthly * m - build);
+  const base = simulate(monthlyBenefit, running, build, launchMonth);
   const perAdoption = adoption > 0 ? (timeValue + errorValue) / adoption : 0;
   const breakEvenAdoption = perAdoption > 0 ? Math.round(Math.max(0, (running - otherValue)) / perAdoption * 100) : null;
   return {
     timeValue, hoursSaved, errorValue, otherValue, monthlyBenefit, running, netMonthly, build,
-    payback: pay(build, netMonthly),
-    threeYearNet: netMonthly * 36 - build,
-    roi3: build + running * 36 > 0 ? (monthlyBenefit * 36 - running * 36 - build) / (build + running * 36) : 0,
+    payback: base.payback, launchMonth,
+    threeYearNet: base.curve[35],
+    roi3: base.roi,
     breakEvenAdoption: breakEvenAdoption !== null && breakEvenAdoption > 100 ? null : breakEvenAdoption,
     scenarios: [scenario("Cautious", 0.5, 1.3, 1.3), scenario("Likely", 1, 1, 1), scenario("Optimistic", 1.3, 0.85, 0.9)],
-    curve,
+    curve: base.curve,
     lossDriven: LOSS_DRIVEN.has(plan.archetypes[0].id),
   };
 }

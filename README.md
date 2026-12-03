@@ -1,41 +1,59 @@
 # Blueprint: a virtual AI solutions architect
 
 Blueprint interviews you the way an experienced architect would in a first meeting, then turns your answers into a
-complete, shareable AI solution design. It runs entirely in the browser: no server, no account, no API key, and nothing you
-type leaves your computer.
+complete, shareable AI solution design. It runs entirely in the browser: no server, no account, and nothing you
+type leaves your computer. (There is one optional exception, described under "Optional AI layer" below, which is off until you add your own key and click.)
 
 ## What you get
 
-- **A guided interview.** Sixteen short questions about your goal, data, constraints and team, each worded for business readers or for engineers.
+- **A guided interview.** Seventeen short questions about your sector, goal, data, constraints and team, each worded for business readers or for engineers.
+- **Sector packs.** Healthcare, banking, insurance, retail, public sector and manufacturing each add their own starting answers, extra parts (for example a clinical safety case, a model risk register, an on-site model runtime), sector risks, typical measures and a list of the rules that may apply. Twenty-two starter examples, filterable by sector.
 - **A recommended solution.** Seventeen solution patterns (knowledge assistant, document processing, workflow agent, writing assistant, classification and routing, forecasting, image analysis, voice, search and recommendation, code assistant, data questions in plain English, anomaly detection, translation, content moderation, research, coaching, meeting summaries) are scored against your goals. The best one leads, and up to two supporting patterns join it.
 - **An architecture diagram.** Built from a library of 42 parts across six layers plus governance. Select any part to see what it does, what it connects to and how to get it. Export as SVG, PNG or Mermaid text.
 - **Cost and effort estimates.** Monthly running cost (likely, low and high), build effort, first-year total and cost per request. Every assumption is editable and the figures recalculate live. Model prices are placeholders to replace with current supplier pricing.
 - **Risks and decisions.** Twenty-one risks, each switched on or off and rated by your answers, with a plain fix. Key decisions (where it runs, model size, how it learns your information, autonomy, build or buy) come with the reasoning and an alternative. Contradictory answers are flagged.
+- **Compliance mapper.** A likely EU AI Act category (high, limited or minimal risk) with its reasons and obligations, sector rules, and controls from NIST AI RMF, ISO/IEC 42001, GDPR and SOC 2 or ISO 27001 mapped onto your design, showing which are already covered by a part and which are organisational work. Guidance, not legal advice.
+- **Business case.** Editable assumptions for tasks, time saved, adoption, realisation, mistakes avoided and other income produce benefit, payback, a three-year cash curve and cautious, likely and optimistic scenarios. The build comes first and benefits ramp up after launch.
+- **Readiness check.** Twelve statements across data, skills, governance and change give a verdict (for example "fix the data first") and what to do first.
+- **Security threat model.** The OWASP Top 10 for language-model applications and a STRIDE table, filtered to your design.
+- **Build pack.** A request-flow (sequence) diagram, an evaluation plan with test-set sizes, targets and release gates, example products filtered by your hosting rules, and a starter Terraform skeleton for AWS, Azure or Google Cloud.
 - **A phased roadmap.** Discover, prove it, pilot, harden, scale, with durations shaped by your timeline and team and an exit test for each phase.
-- **A proposal to share.** One formatted document: download as HTML or Markdown, or print to PDF.
+- **A proposal to share.** One formatted document: download as HTML or Markdown, or print to PDF. A slide deck for a steering committee downloads as one self-contained HTML file (arrow keys to move, print for a PDF).
+- **Teamwork without a server.** Copy a share link that carries the whole plan in the address, keep version history for saved plans (restore or compare with current), start a project from a saved plan, and set organisation defaults that fill in every new project.
 - **Ask the architect.** A library of 41 short guides on choosing, building and running AI, searchable, with a chat that answers from your own plan when the question is about it.
 - **Plain English or Technical.** One switch changes the wording everywhere, including the exported document.
 
 ## How it works, honestly
 
-Blueprint is a rule-based system, not a chatbot, and it makes no AI calls. Its intelligence is a hand-written knowledge base
+Blueprint is a rule-based system, not a chatbot, and by default it makes no AI calls. Its intelligence is a hand-written knowledge base
 (solution patterns, parts, risks, topics) plus scoring rules and cost formulas in `src/engine`. That makes it instant, private,
 free to run and fully predictable. It does not know your organisation, so treat the output as a structured starting point,
 check the estimates with your suppliers, and have legal, security and compliance specialists review anything that
 handles personal or regulated data. It is not legal or financial advice.
 
+## Optional AI layer
+
+Two optional features use an AI service: describing your project in free text to pre-fill the interview, and getting a second opinion on a finished plan.
+Both are off until you paste your own Anthropic API key. The key stays in your browser (this tab only, unless you choose to remember it) and is sent only to
+`api.anthropic.com`. Nothing is sent until you click, the second-opinion card shows exactly what will be sent, and you are billed by Anthropic, not by Blueprint.
+Everything else works without a key.
+
 ## Project layout
 
 ```
-src/kb/        the knowledge: questions, solution patterns, parts, risks, guide topics, examples
-src/engine/    the logic: scoring, decisions, cost, diagram layout, document builder, question answering
+src/kb/        the knowledge: questions, sector packs, solution patterns, parts, risks, guide topics, examples, readiness statements, example products
+src/engine/    the logic: scoring, decisions, cost, value, compliance, security, evaluation plan, request flow, infrastructure code, slide deck, share links, diagram layout, document builder, question answering
+src/ai.ts      the optional AI layer (disabled until a key is added)
 src/ui/        the screens
 src/store.ts   app state, saved in the browser (localStorage)
 scripts/       tests for the knowledge base and engine
 ```
 
-Adding knowledge does not need screen changes. Add a part to `components.ts`, a risk to `risks.ts` or a guide to `topics.ts`,
+Adding knowledge does not need screen changes. Add a part to `components.ts`, a risk to `risks.ts`, a sector to `industries.ts` or a guide to `topics.ts`,
 and the tests check that everything links up and reads well for both audiences.
+
+Two things go stale and need an owner: the example products in `src/kb/vendors.ts` (marked with a review date) and the regulatory text in `src/kb/industries.ts`
+and `src/engine/compliance.ts`. Have someone with sector and compliance experience review them before anyone relies on them.
 
 ## Run it
 

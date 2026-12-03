@@ -4,6 +4,12 @@ import { d, type Profile, type Question } from "./types";
 /** The discovery interview. Order matters: it moves from the goal, to the data, to the limits, to the team, like a real first meeting. */
 export const QUESTIONS: Question[] = [
   {
+    id: "industry", group: "Goal", fallback: "general",
+    text: d("Which kind of organisation is this for?", "Which sector does the deployment serve?"),
+    help: d("This adds the rules, risks and starting answers that matter in your sector. Pick the closest.", "Selects a sector pack: regulatory mapping, risks, parts and default answers."),
+    options: INDUSTRIES.map((i) => ({ id: i.id, label: i.label, hint: i.blurb })),
+  },
+  {
     id: "goals", group: "Goal", multi: true, fallback: ["qa"],
     text: d("What do you want the AI to do for you?", "Which capabilities does the solution need to provide?"),
     help: d("Pick everything that applies. Most real projects are a mix, and that is fine.", "Select all that apply. The recommender scores each pattern and composes a combined design."),
@@ -26,12 +32,6 @@ export const QUESTIONS: Question[] = [
       { id: "coach", label: "Coach, tutor or guide people", hint: d("Personalised learning, onboarding or advice.", "Conversational tutoring with memory and pedagogical constraints.") },
       { id: "summarise", label: "Summarise meetings, calls or long documents", hint: d("Turn recordings and long text into notes and actions.", "Transcription plus summarisation and action-item extraction.") },
     ],
-  },
-  {
-    id: "industry", group: "Goal", fallback: "general",
-    text: d("Which kind of organisation is this for?", "Which sector does the deployment serve?"),
-    help: d("This adds the rules, risks and starting answers that matter in your sector. Pick the closest.", "Selects a sector pack: regulatory mapping, risks, parts and default answers."),
-    options: INDUSTRIES.map((i) => ({ id: i.id, label: i.label, hint: i.blurb })),
   },
   {
     id: "users", group: "Goal", fallback: "staff",

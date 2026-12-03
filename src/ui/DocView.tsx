@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { buildDoc, toHtml, toMarkdown, type Block } from "../engine/doc";
+import { toDeckHtml } from "../engine/deck";
+import { useStore } from "../store";
 import { slug } from "../engine/format";
 import type { Plan } from "../engine/plan";
 import type { Mode } from "../kb/types";
@@ -22,12 +24,19 @@ function Render({ b, svg }: { b: Block; svg: string }) {
 }
 
 export default function DocView({ plan, mode }: { plan: Plan; mode: Mode }) {
-  const blocks = useMemo(() => buildDoc(plan, mode), [plan, mode]);
+  const { extras } = useStore();
+  const blocks = useMemo(() => buildDoc(plan, mode, new Date(), extras), [plan, mode, extras]);
   const svg = useMemo(() => diagramSvg(plan), [plan]);
   const [note, setNote] = useState("");
   const flash = (t: string) => { setNote(t); setTimeout(() => setNote(""), 2500); };
   const name = slug(plan.profile.name);
   const html = () => toHtml(blocks, svg, plan.profile.name);
+  const deck = () => toDeckHtml(plan, mode, svg, extras.value);
+  const openDeck = () => {
+    const url = URL.createObjectURL(new Blob([deck()], { type: "text/html" }));
+    if (!window.open(url, "_blank")) flash("Allow pop-ups to present, or download the slides.");
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
 
   const print = () => {
     // opens the finished page in a new tab so the browser's own Print dialog can save a PDF
@@ -47,6 +56,8 @@ export default function DocView({ plan, mode }: { plan: Plan; mode: Mode }) {
         <button className="btn primary" onClick={() => { download(`${name}-proposal.html`, html(), "text/html"); flash("HTML saved"); }}>Download HTML</button>
         <button className="btn" onClick={() => { download(`${name}-proposal.md`, toMarkdown(blocks), "text/markdown"); flash("Markdown saved"); }}>Download Markdown</button>
         <button className="btn" onClick={print}>Print or save as PDF</button>
+        <button className="btn" onClick={() => { download(`${name}-slides.html`, deck(), "text/html"); flash("Slides saved"); }}>Download slides</button>
+        <button className="btn" onClick={openDeck}>Present slides</button>
         <button className="btn" onClick={async () => flash((await copyText(toMarkdown(blocks))) ? "Copied" : "Could not copy")}>Copy text</button>
         <span className="toast-inline" role="status">{note}</span>
       </div>

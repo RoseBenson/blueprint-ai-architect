@@ -1,12 +1,15 @@
 import { money, range } from "../engine/format";
 import type { Plan } from "../engine/plan";
 import type { Level, Mode } from "../kb/types";
+import { INDUSTRIES } from "../kb/industries";
 import { store } from "../store";
+import { AiCritique } from "./AiPanel";
 
 export const LEVEL_LABEL: Record<Level, string> = { high: "High", medium: "Medium", low: "Low" };
 export const Pill = ({ level }: { level: Level }) => <span className={"pill " + level}>{LEVEL_LABEL[level]}</span>;
 
 export default function Overview({ plan, mode }: { plan: Plan; mode: Mode }) {
+  const sector = INDUSTRIES.find((i) => i.id === plan.profile.industry);
   const { cost } = plan;
   const highs = plan.risks.filter((r) => r.level === "high").length;
   const main = plan.archetypes[0];
@@ -18,6 +21,10 @@ export default function Overview({ plan, mode }: { plan: Plan; mode: Mode }) {
         <div className="tile"><span className="k">First year</span><strong>{money(cost.firstYear)}</strong><small>Build plus twelve months of running</small></div>
         <div className="tile"><span className="k">High risks</span><strong>{highs}</strong><small>{plan.risks.length} risks identified in total</small></div>
       </section>
+
+      {sector && sector.id !== "general" && (
+        <p className="card sector-note"><strong>{sector.label}.</strong> {sector.blurb[mode]} This plan includes sector-specific parts and risks. The Compliance tab lists the rules that may apply, and the Value tab starts from typical measures for this sector.</p>
+      )}
 
       <section className="card">
         <p className="eyebrow">Recommended solution</p>
@@ -63,9 +70,12 @@ export default function Overview({ plan, mode }: { plan: Plan; mode: Mode }) {
         </div>
         <div className="row-gap">
           <button className="btn primary" onClick={() => store.setTab("architecture")}>See the architecture</button>
+          <button className="btn" onClick={() => store.setTab("value")}>Build the business case</button>
           <button className="btn" onClick={() => store.setTab("document")}>Get the proposal</button>
         </div>
       </section>
+
+      <AiCritique plan={plan} />
     </div>
   );
 }
