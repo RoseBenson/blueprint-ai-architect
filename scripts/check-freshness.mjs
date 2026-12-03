@@ -50,7 +50,7 @@ else {
     while (next < sources.length) {
       const i = next++;
       links[i] = { ...sources[i], status: await check(sources[i].url) };
-      console.log(`${String(links[i].status).padEnd(6)} ${f.classifyStatus(links[i].status).padEnd(8)} ${sources[i].url}`);
+      console.log(`${String(links[i].status).padEnd(6)} ${f.classifyStatus(links[i].status, sources[i].url).padEnd(8)} ${sources[i].url}`);
     }
   };
   await Promise.all(Array.from({ length: 6 }, worker));

@@ -46,6 +46,11 @@ test("age and staleness at 89, 90 and 91 days", () => {
   assert.equal(g.ageDays("junk", at(1)), null);
 });
 
+test("a 404 from a check-by-hand host is not called dead, but a 404 elsewhere is", () => {
+  assert.equal(g.classifyStatus(404, "https://www.fda.gov/x"), "blocked");
+  assert.equal(g.classifyStatus(404, "https://example.com/x"), "dead");
+  assert.equal(g.classifyStatus("error", "https://www.fda.gov/x"), "dead");
+});
 test("classifyStatus table", () => {
   const table = [[200, "ok"], [204, "ok"], [301, "ok"], [399, "ok"], [401, "blocked"], [403, "blocked"], [405, "blocked"], [429, "blocked"], [999, "blocked"], [500, "blocked"], [503, "blocked"], [404, "dead"], [410, "dead"], ["error", "dead"]];
   for (const [s, want] of table) assert.equal(g.classifyStatus(s), want, String(s));

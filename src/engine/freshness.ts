@@ -65,9 +65,14 @@ export function collectSources(): SourceRef[] {
 export type LinkClass = "ok" | "blocked" | "dead";
 
 /** blocked means "could not be checked automatically", not proof the link is dead. */
-export function classifyStatus(status: number | "error"): LinkClass {
+/** Sites that answer 404 to automated requests from cloud servers although the page opens in a browser. A 404 here needs a manual look. */
+export const CHECK_BY_HAND_HOSTS = ["www.fda.gov"];
+const byHand = (url?: string) => { try { return !!url && CHECK_BY_HAND_HOSTS.includes(new URL(url).hostname); } catch { return false; } };
+
+export function classifyStatus(status: number | "error", url?: string): LinkClass {
   if (status === "error") return "dead";
   if (status >= 200 && status < 400) return "ok";
+  if ((status === 404 || status === 410) && byHand(url)) return "blocked";
   if (status === 404 || status === 410) return "dead";
   return "blocked";
 }
@@ -87,8 +92,8 @@ export function buildReport(input: ReportInput): { markdown: string; problems: b
     ["Example products", "VENDORS_REVIEWED", vendorsReviewed],
   ];
   const stale = rows.map(([, , s]) => isStale(s, now));
-  const dead = links.filter((l) => l.status !== "unchecked" && classifyStatus(l.status) === "dead");
-  const blocked = links.filter((l) => l.status !== "unchecked" && classifyStatus(l.status) === "blocked");
+  const dead = links.filter((l) => l.status !== "unchecked" && classifyStatus(l.status, l.url) === "dead");
+  const blocked = links.filter((l) => l.status !== "unchecked" && classifyStatus(l.status, l.url) === "blocked");
   const unchecked = links.filter((l) => l.status === "unchecked");
   const problems = stale.some(Boolean) || dead.length > 0;
   const day = now.toISOString().slice(0, 10);
