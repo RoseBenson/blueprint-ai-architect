@@ -7,3 +7,8 @@ import App from "./App";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+
+// Lets Blueprint open offline after the first visit, and be added to a home screen.
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js").catch(() => { /* offline mode is optional */ }); });
+}

@@ -49,3 +49,9 @@ npm run build    # type-check and build to dist/
 Plans are saved in this browser only. Use "My plans" to download a backup file and restore it elsewhere.
 
 Deployed to GitHub Pages by the workflow in `.github/workflows/deploy.yml`, which runs the tests before building.
+
+## Install and offline use
+
+Blueprint is a progressive web app. After the first visit it works without a connection, and browsers that support it
+offer "Install app" (a button in the header and a card on the home screen). On iPhone or iPad use Share, then "Add to Home Screen".
+The service worker only runs in production builds, and saved plans stay in the browser either way.

@@ -5,6 +5,7 @@ import Interview from "./ui/Interview";
 import Library from "./ui/Library";
 import Plans from "./ui/Plans";
 import Results from "./ui/Results";
+import { InstallButton } from "./ui/Install";
 
 const NAV: { id: View; label: string }[] = [
   { id: "plan", label: "Plan" },
@@ -29,6 +30,7 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <InstallButton />
         <div className="seg-toggle" role="group" aria-label="Audience">
           <button className={s.mode === "plain" ? "on" : ""} aria-pressed={s.mode === "plain"} onClick={() => store.setMode("plain")}>Plain English</button>
           <button className={s.mode === "tech" ? "on" : ""} aria-pressed={s.mode === "tech"} onClick={() => store.setMode("tech")}>Technical</button>

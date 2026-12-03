@@ -337,6 +337,11 @@ test("the new patterns bring their own parts, risks and costs", () => {
   assert.ok(g.buildPlan({ goals: ["summarise"] }).cost.lines.some((l) => l.label === "Per-use engines"), "transcription is a per-use cost");
   assert.ok(g.buildPlan({ goals: ["research"], volume: "medium" }).cost.monthlyLikely > g.buildPlan({ goals: ["coach"], volume: "medium" }).cost.monthlyLikely, "multi-step research costs more than coaching");
 });
+test("spot-check labour shrinks as volume grows and moderation uses a small model", () => {
+  const share = (volume) => g.buildPlan({ goals: ["moderate"], volume, oversight: "sampled" }).assumptions.reviewShare;
+  assert.ok(share("large") < share("medium") && share("medium") < share("small"));
+  assert.equal(g.buildPlan({ goals: ["moderate"] }).tier, "small");
+});
 test("comparing two plans lists what differs", () => {
   const a = g.buildPlan({ goals: ["qa"], volume: "small" });
   const b = g.buildPlan({ goals: ["qa", "automate"], volume: "large", integration: "actions" });

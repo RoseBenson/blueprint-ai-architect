@@ -18,7 +18,7 @@ export type Tier = CostResult["tier"];
 export function chooseTier(p: Profile, archs: Archetype[]): Tier {
   const ids = new Set(archs.map((a) => a.id));
   if (!archs.some((a) => a.llm)) return "mid";
-  if (ids.has("classifier") && ids.size === 1) return "small";
+  if ((ids.has("classifier") || ids.has("moderation")) && ids.size === 1) return "small";
   if (ids.has("voice") && p.latency === "instant") return "small";
   if (ids.has("agent") && p.stakes !== "low") return "frontier";
   if (p.stakes === "high") return "frontier";
@@ -34,7 +34,7 @@ export function defaultAssumptions(p: Profile, archs: Archetype[]): CostAssumpti
   const own = (f: (a: Archetype) => number) => (primary.llm ? f(primary) : 0);
   const calls = Math.max(1, own((a) => a.tokens.calls) + extra((a) => a.tokens.calls));
   const perCall = (f: (a: Archetype) => number) => (own(f) + extra(f)) / calls;
-  const reviewShare = p.oversight === "always" ? 1 : p.oversight === "sampled" ? 0.05 : 0;
+  const reviewShare = p.oversight === "always" ? 1 : p.oversight === "sampled" ? byScale(p, [0.1, 0.1, 0.05, 0.01, 0.005]) : 0; // spot-checks shrink as volume grows
   return {
     requestsPerDay: VOLUME_PER_DAY[p.volume] ?? 500,
     calls: Math.round(calls * 10) / 10,

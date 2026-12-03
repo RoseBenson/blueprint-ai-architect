@@ -1,4 +1,5 @@
 import { EXAMPLES } from "../kb/examples";
+import { InstallCard } from "./Install";
 import { STEPS, store, useStore } from "../store";
 
 const GETS = [
@@ -48,6 +49,8 @@ export default function Home() {
           {GETS.map(([t, x]) => <li key={t}><strong>{t}</strong><span>{x}</span></li>)}
         </ul>
       </section>
+
+      <InstallCard />
 
       <section className="honest card">
         <h2 className="h">How this works, honestly</h2>
