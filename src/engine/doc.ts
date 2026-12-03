@@ -1,0 +1,141 @@
+import { toMermaid } from "./diagram";
+import { money, range } from "./format";
+import type { Plan } from "./plan";
+import { QUESTIONS, optionLabel } from "../kb/questions";
+import type { Mode } from "../kb/types";
+
+export type Block =
+  | { t: "h1" | "h2" | "h3" | "p" | "note"; text: string }
+  | { t: "ul" | "ol"; items: string[] }
+  | { t: "table"; head: string[]; rows: string[][] }
+  | { t: "diagram" }
+  | { t: "code"; text: string };
+
+const LEVEL = { high: "High", medium: "Medium", low: "Low" } as const;
+
+function answerLabel(plan: Plan, qid: (typeof QUESTIONS)[number]["id"]): string {
+  const v = plan.profile[qid];
+  return Array.isArray(v) ? v.map((x) => optionLabel(qid, x)).join("; ") : optionLabel(qid, String(v));
+}
+
+/** The whole proposal as plain blocks. The wording follows the chosen audience. */
+export function buildDoc(plan: Plan, mode: Mode, date = new Date()): Block[] {
+  const { profile: p, cost } = plan;
+  const main = plan.archetypes[0];
+  const b: Block[] = [];
+  b.push({ t: "h1", text: p.name });
+  b.push({ t: "note", text: `AI solution architecture proposal. Prepared ${date.toISOString().slice(0, 10)}. Written for ${mode === "plain" ? "business readers" : "technical readers"}.` });
+
+  b.push({ t: "h2", text: "Summary" });
+  if (p.summary) b.push({ t: "p", text: p.summary });
+  const also = plan.archetypes.slice(1).map((a) => a.name.toLowerCase());
+  b.push({ t: "p", text: `We recommend a ${main.name.toLowerCase()}${also.length ? `, supported by ${also.join(" and ")}` : ""}. ${main.tagline[mode]}` });
+  b.push({ t: "ul", items: [
+    `Effort to a first production release: about ${cost.buildWeeks} person-weeks (${plan.complexity} complexity), around ${money(cost.buildCost)}.`,
+    `Running cost: about ${money(cost.monthlyLikely)} a month, likely between ${range(cost.monthlyLow, cost.monthlyHigh)}.`,
+    `First-year total: about ${money(cost.firstYear)}.`,
+    `${plan.risks.filter((r) => r.level === "high").length} high risks need an owner before launch.`,
+  ] });
+  if (plan.flags.length) b.push({ t: "p", text: `Before committing, reconsider: ${plan.flags.slice(0, 3).map((f) => f.title.toLowerCase()).join("; ")}.` });
+
+  b.push({ t: "h2", text: "What we heard" });
+  b.push({ t: "table", head: ["Question", "Answer"], rows: QUESTIONS.map((q) => [q.text[mode], answerLabel(plan, q.id)]) });
+
+  b.push({ t: "h2", text: "Recommended approach" });
+  for (const a of plan.archetypes) {
+    b.push({ t: "h3", text: a.name });
+    b.push({ t: "p", text: a.summary[mode] });
+  }
+  if (plan.later.length) b.push({ t: "p", text: `Worth adding later, once the first release works: ${plan.later.map((a) => a.name.toLowerCase()).join(", ")}.` });
+
+  b.push({ t: "h2", text: "Architecture" });
+  b.push({ t: "diagram" });
+  b.push({ t: "table", head: ["Part", "What it does", mode === "plain" ? "How to get it" : "Options and notes"], rows: plan.components.filter((c) => c.id !== "users").map((c) => [c.name, c.desc[mode], c.options[mode]]) });
+  b.push({ t: "code", text: toMermaid(plan.components) });
+
+  b.push({ t: "h2", text: "Key decisions" });
+  for (const dcs of plan.decisions) {
+    b.push({ t: "h3", text: `${dcs.title}: ${dcs.choice}` });
+    b.push({ t: "p", text: dcs.why[mode] });
+    b.push({ t: "p", text: `Alternative: ${dcs.alternative[mode]}` });
+  }
+
+  if (plan.flags.length) {
+    b.push({ t: "h2", text: "Things to reconsider" });
+    b.push({ t: "ul", items: plan.flags.map((f) => `${LEVEL[f.level]}: ${f.title}. ${f.text[mode]}`) });
+  }
+
+  b.push({ t: "h2", text: "Cost estimate" });
+  b.push({ t: "table", head: ["Item", "Per month", "Notes"], rows: [...cost.lines.map((l) => [l.label, money(l.monthly), l.note[mode]]), ["Total, likely", money(cost.monthlyLikely), `Range ${range(cost.monthlyLow, cost.monthlyHigh)}`]] });
+  b.push({ t: "p", text: `One-off build: about ${cost.buildWeeks} person-weeks at ${money(plan.assumptions.weeklyRate)} a week, roughly ${money(cost.buildCost)}.` });
+  b.push({ t: "note", text: "These are planning estimates from stated assumptions, not quotes. Model prices are placeholders: check current supplier pricing and adjust the assumptions." });
+
+  b.push({ t: "h2", text: "Risks and how to handle them" });
+  b.push({ t: "table", head: ["Level", "Risk", "Why it matters", "What to do"], rows: plan.risks.map((r) => [LEVEL[r.level], r.title, r.why[mode], r.fix[mode]]) });
+
+  b.push({ t: "h2", text: "Roadmap" });
+  plan.roadmap.forEach((ph, i) => {
+    b.push({ t: "h3", text: `${i + 1}. ${ph.name} (about ${ph.weeks} weeks)` });
+    b.push({ t: "p", text: ph.goal[mode] });
+    b.push({ t: "ul", items: ph.steps.map((s) => s[mode]) });
+    b.push({ t: "p", text: `Done when: ${ph.exit[mode]}` });
+  });
+
+  b.push({ t: "h2", text: "How to measure success" });
+  b.push({ t: "ul", items: [...new Set(plan.archetypes.flatMap((a) => a.kpis.map((k) => k[mode])))] });
+  for (const a of plan.archetypes) b.push({ t: "p", text: `${a.name}: ${a.eval[mode]}` });
+
+  b.push({ t: "h2", text: "Common pitfalls" });
+  b.push({ t: "ul", items: plan.archetypes.flatMap((a) => a.pitfalls.map((x) => `${a.name}: ${x[mode]}`)) });
+
+  b.push({ t: "h2", text: "About this document" });
+  b.push({ t: "p", text: "This proposal was generated by a rule-based architecture tool from the answers above. It encodes widely used practice, but it does not know your organisation. Treat it as a well-structured starting point for discussion, validate the estimates with your suppliers, and have legal, security and compliance specialists review anything that handles personal or regulated data. It is not legal advice." });
+  return b;
+}
+
+export function toMarkdown(blocks: Block[]): string {
+  const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
+  const out: string[] = [];
+  for (const k of blocks) {
+    switch (k.t) {
+      case "h1": out.push(`# ${k.text}`); break;
+      case "h2": out.push(`## ${k.text}`); break;
+      case "h3": out.push(`### ${k.text}`); break;
+      case "p": out.push(k.text); break;
+      case "note": out.push(`*${k.text}*`); break;
+      case "ul": out.push(k.items.map((i) => `- ${i}`).join("\n")); break;
+      case "ol": out.push(k.items.map((i, n) => `${n + 1}. ${i}`).join("\n")); break;
+      case "table": out.push([`| ${k.head.map(cell).join(" | ")} |`, `| ${k.head.map(() => "---").join(" | ")} |`, ...k.rows.map((r) => `| ${r.map(cell).join(" | ")} |`)].join("\n")); break;
+      case "diagram": out.push("*The architecture diagram is in the HTML export. A text version follows the component table.*"); break;
+      case "code": out.push("```mermaid\n" + k.text + "\n```"); break;
+    }
+  }
+  return out.join("\n\n") + "\n";
+}
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** A self-contained page. Opening it and choosing Print gives a clean PDF. */
+export function toHtml(blocks: Block[], svg: string, title: string): string {
+  const body = blocks.map((k) => {
+    switch (k.t) {
+      case "h1": return `<h1>${esc(k.text)}</h1>`;
+      case "h2": return `<h2>${esc(k.text)}</h2>`;
+      case "h3": return `<h3>${esc(k.text)}</h3>`;
+      case "p": return `<p>${esc(k.text)}</p>`;
+      case "note": return `<p class="note">${esc(k.text)}</p>`;
+      case "ul": return `<ul>${k.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;
+      case "ol": return `<ol>${k.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ol>`;
+      case "table": return `<table><thead><tr>${k.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${k.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+      case "diagram": return `<div class="diagram">${svg}</div>`;
+      case "code": return "";
+    }
+  }).join("\n");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>
+body{font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#17202e;max-width:900px;margin:32px auto;padding:0 20px}
+h1{font-size:30px;margin:0 0 4px}h2{font-size:21px;margin:30px 0 8px;padding-bottom:4px;border-bottom:2px solid #1f6f8b;color:#134b5f}h3{font-size:16px;margin:18px 0 4px}
+p{margin:6px 0}.note{color:#5b6877;font-size:13px}table{border-collapse:collapse;width:100%;margin:10px 0;font-size:13px}th,td{border:1px solid #cdd6df;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eaf2f6}
+ul,ol{margin:6px 0 6px 20px;padding:0}li{margin:3px 0}.diagram{margin:12px 0;overflow:auto;border:1px solid #cdd6df;border-radius:8px;background:#0b1a2b;padding:8px}.diagram svg{width:100%;height:auto;display:block}
+h2,h3,tr{break-inside:avoid}@media print{body{margin:0;max-width:none}.diagram{break-inside:avoid}}
+</style></head><body>\n${body}\n</body></html>`;
+}

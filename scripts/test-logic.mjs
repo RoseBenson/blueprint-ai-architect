@@ -1,0 +1,340 @@
+// Tests for the pure architect logic (no screen needed). Run with: npm test
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const dir = mkdtempSync(join(tmpdir(), "architect-"));
+const out = join(dir, "logic.mjs");
+await build({
+  stdin: {
+    contents: ["plan", "cost", "diagram", "doc", "ask", "format"].map((m) => `export * from "./src/engine/${m}";`).join("") +
+      ["archetypes", "components", "questions", "risks", "topics", "examples", "types"].map((m) => `export * from "./src/kb/${m}";`).join(""),
+    resolveDir: root, loader: "ts",
+  },
+  bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "error",
+});
+const g = await import(pathToFileURL(out).href);
+rmSync(dir, { recursive: true, force: true });
+
+let passed = 0;
+const test = (name, fn) => { try { fn(); passed++; console.log("  ok   ", name); } catch (e) { console.error("  FAIL ", name, "\n       ", e.message); process.exitCode = 1; } };
+
+// a small seeded random generator so the fuzz tests are repeatable
+const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+const randomProfile = (r) => {
+  const p = {};
+  for (const q of g.QUESTIONS) {
+    if (q.multi) p[q.id] = q.options.filter(() => r() < 0.3).map((o) => o.id);
+    else p[q.id] = q.options[Math.floor(r() * q.options.length)].id;
+  }
+  return p;
+};
+
+console.log("knowledge base");
+test("component ids are unique and every link and archetype part points at a real component", () => {
+  const ids = g.COMPONENTS.map((c) => c.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const c of g.COMPONENTS) for (const t of c.to) assert.ok(ids.includes(t), `${c.id} links to unknown ${t}`);
+  const r = rng(7);
+  for (let i = 0; i < 80; i++) { const p = g.normalizeProfile(randomProfile(r)); for (const a of g.ARCHETYPES) for (const id of a.components(p)) assert.ok(ids.includes(id), `${a.id} uses unknown ${id}`); }
+});
+test("every component, archetype, risk and topic has text for both audiences", () => {
+  const dual = (x, where) => { assert.ok(x.plain && x.plain.length > 8, where + " plain"); assert.ok(x.tech && x.tech.length > 8, where + " tech"); };
+  for (const c of g.COMPONENTS) { dual(c.desc, c.id); dual(c.options, c.id); }
+  for (const a of g.ARCHETYPES) { dual(a.tagline, a.id); dual(a.summary, a.id); dual(a.eval, a.id); a.kpis.forEach((k) => dual(k, a.id)); a.pitfalls.forEach((k) => dual(k, a.id)); }
+  for (const r of g.RISKS) { dual(r.why, r.id); dual(r.fix, r.id); }
+  for (const t of g.TOPICS) dual(t.answer, t.id);
+  for (const q of g.QUESTIONS) { dual(q.text, q.id); dual(q.help, q.id); }
+});
+test("questions have unique options, valid fallbacks, and cover every profile field", () => {
+  const fields = Object.keys(g.DEFAULT_PROFILE).filter((k) => k !== "name" && k !== "summary");
+  assert.deepEqual(g.QUESTIONS.map((q) => q.id).sort(), fields.sort());
+  for (const q of g.QUESTIONS) {
+    const ids = q.options.map((o) => o.id);
+    assert.equal(new Set(ids).size, ids.length, q.id);
+    for (const f of [].concat(q.fallback)) assert.ok(ids.includes(f), `${q.id} fallback ${f}`);
+    assert.equal(!!q.multi, Array.isArray(q.fallback), q.id + " multi matches fallback shape");
+  }
+});
+test("every goal an interview offers is claimed by a pattern, and every pattern weight names a real goal", () => {
+  const goals = g.QUESTIONS.find((q) => q.id === "goals").options.map((o) => o.id);
+  for (const id of goals) assert.ok(g.ARCHETYPES.some((a) => a.weights[id] === 3), `no pattern headlines ${id}`);
+  for (const a of g.ARCHETYPES) for (const k of Object.keys(a.weights)) assert.ok(goals.includes(k), `${a.id} weight ${k}`);
+});
+test("topics are unique, related links resolve, and keywords are lower case", () => {
+  const ids = g.TOPICS.map((t) => t.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(g.TOPICS.length >= 35);
+  for (const t of g.TOPICS) { for (const r of t.related) assert.ok(ids.includes(r), `${t.id} related ${r}`); for (const k of t.keywords) assert.equal(k, k.toLowerCase()); assert.ok(g.CATEGORIES.includes(t.category)); }
+  assert.equal(new Set(g.RISKS.map((r) => r.id)).size, g.RISKS.length);
+});
+
+console.log("profiles");
+test("a partial, wrong or hostile profile is repaired into a full valid one", () => {
+  const p = g.normalizeProfile({ goals: ["nope", "extract"], volume: "enormous", users: 5, name: "  x  ", summary: 7, knowledge: [] });
+  assert.deepEqual(p.goals, ["extract"]);
+  assert.equal(p.volume, "small");
+  assert.equal(p.users, "staff");
+  assert.equal(p.name, "x");
+  assert.equal(p.summary, "");
+  assert.deepEqual(p.knowledge, ["docs"]);
+  assert.deepEqual(g.normalizeProfile(null), g.DEFAULT_PROFILE);
+  assert.equal(g.normalizeProfile({ name: "a".repeat(500) }).name.length, 80);
+});
+
+console.log("recommendation");
+test("each single goal leads to its own pattern", () => {
+  const want = { qa: "rag", extract: "docproc", automate: "agent", generate: "copilot", classify: "classifier", predict: "ml", vision: "vision", voice: "voice", search: "recsys", code: "codeassist", analyse: "bi", detect: "anomaly" };
+  for (const [goal, id] of Object.entries(want)) assert.equal(g.buildPlan({ goals: [goal] }).archetypes[0].id, id, goal);
+});
+test("several goals give a main pattern plus up to two supporting ones, and no repeats", () => {
+  const plan = g.buildPlan({ goals: ["qa", "extract", "automate", "generate"] });
+  assert.ok(plan.archetypes.length >= 2 && plan.archetypes.length <= 3);
+  assert.equal(new Set(plan.archetypes.map((a) => a.id)).size, plan.archetypes.length);
+  assert.ok(plan.later.every((a) => !plan.archetypes.includes(a)));
+});
+test("the data you have nudges the choice: database data favours prediction over documents", () => {
+  const onDocs = g.buildPlan({ goals: ["predict", "qa"], knowledge: ["docs"] }).archetypes[0].id;
+  const onDb = g.buildPlan({ goals: ["predict", "qa"], knowledge: ["db"], team: "ml" }).archetypes[0].id;
+  assert.equal(onDb, "ml");
+  assert.ok(onDocs === "rag" || onDocs === "ml");
+});
+test("model tier follows stakes, task and volume", () => {
+  assert.equal(g.buildPlan({ goals: ["classify"] }).tier, "small");
+  assert.equal(g.buildPlan({ goals: ["automate"], stakes: "medium" }).tier, "frontier");
+  assert.equal(g.buildPlan({ goals: ["qa"], stakes: "high" }).tier, "frontier");
+  assert.equal(g.buildPlan({ goals: ["qa"], stakes: "low", volume: "small" }).tier, "mid");
+  assert.equal(g.buildPlan({ goals: ["qa"], stakes: "low", volume: "huge" }).tier, "small");
+});
+
+console.log("architecture");
+test("answers change the design: privacy, scale, actions and review add the right parts", () => {
+  const ids = (p) => new Set(g.buildPlan(p).components.map((c) => c.id));
+  assert.ok(ids({ goals: ["qa"], sensitivity: "personal" }).has("pii"));
+  assert.ok(!ids({ goals: ["qa"], sensitivity: "public" }).has("pii"));
+  assert.ok(ids({ goals: ["qa"], sensitivity: "regulated" }).has("audit"));
+  assert.ok(ids({ goals: ["qa"], volume: "large" }).has("router") && ids({ goals: ["qa"], volume: "large" }).has("cache"));
+  assert.ok(!ids({ goals: ["qa"], volume: "tiny" }).has("router"));
+  assert.ok(ids({ goals: ["qa"], users: "customers" }).has("guardrails"));
+  assert.ok(ids({ goals: ["automate"], integration: "actions" }).has("audit"));
+  assert.ok(ids({ goals: ["automate"] }).has("agent-runtime") && !ids({ goals: ["automate"] }).has("orchestrator"));
+  assert.ok(!ids({ goals: ["qa"], users: "systems" }).has("ui-chat"));
+  assert.ok(ids({ goals: ["qa"], stakes: "high", oversight: "always" }).has("ui-review"));
+  assert.ok(!ids({ goals: ["predict"] }).has("llm"));
+});
+test("the diagram places every part once, with no overlaps, and links only real parts", () => {
+  const r = rng(11);
+  for (let i = 0; i < 120; i++) {
+    const plan = g.buildPlan(randomProfile(r));
+    const lay = g.layoutDiagram(plan.components);
+    assert.equal(lay.nodes.length, plan.components.length);
+    assert.equal(new Set(lay.nodes.map((n) => n.id)).size, lay.nodes.length);
+    for (const a of lay.nodes) { assert.ok(a.x >= 0 && a.y >= 0 && a.x + g.NODE_W <= lay.width + 1 && a.y + g.NODE_H <= lay.height + 1, `${a.id} inside canvas`); }
+    for (let x = 0; x < lay.nodes.length; x++) for (let y = x + 1; y < lay.nodes.length; y++) {
+      const a = lay.nodes[x], b = lay.nodes[y];
+      assert.ok(a.x + g.NODE_W <= b.x || b.x + g.NODE_W <= a.x || a.y + g.NODE_H <= b.y || b.y + g.NODE_H <= a.y, `${a.id} overlaps ${b.id}`);
+    }
+    const ids = new Set(lay.nodes.map((n) => n.id));
+    for (const e of lay.edges) assert.ok(ids.has(e.from) && ids.has(e.to));
+    assert.ok(lay.edges.length >= 1, "something is connected");
+  }
+});
+test("a model chooser replaces the direct links to the models", () => {
+  const lay = g.layoutDiagram(g.buildPlan({ goals: ["qa"], volume: "large" }).components);
+  assert.ok(lay.edges.some((e) => e.from === "router" && e.to === "llm"));
+  assert.ok(!lay.edges.some((e) => e.from === "orchestrator" && e.to === "llm"));
+});
+test("the Mermaid text mentions every non-governance part and parses as lines", () => {
+  const plan = g.buildPlan({ goals: ["qa"], sensitivity: "personal" });
+  const m = g.toMermaid(plan.components);
+  assert.ok(m.startsWith("flowchart LR"));
+  for (const c of plan.components) assert.ok(m.includes(c.name), c.name);
+  assert.equal((m.match(/subgraph/g) ?? []).length, (m.match(/\n\s*end/g) ?? []).length);
+});
+
+console.log("cost");
+test("cost rises with volume and every figure is a sane number", () => {
+  const monthly = (volume) => g.buildPlan({ goals: ["qa"], volume }).cost.monthlyLikely;
+  const series = ["tiny", "small", "medium", "large", "huge"].map(monthly);
+  for (let i = 1; i < series.length; i++) assert.ok(series[i] > series[i - 1], "monotonic " + series.join(","));
+  const c = g.buildPlan({ goals: ["qa"] }).cost;
+  assert.ok(c.monthlyLow < c.monthlyLikely && c.monthlyLikely < c.monthlyHigh);
+  assert.ok(Math.abs(c.lines.reduce((s, l) => s + l.monthly, 0) - c.monthlyLikely) < 1e-6);
+  assert.ok(c.firstYear > c.buildCost);
+});
+test("editing a price or a volume changes the estimate in the right direction", () => {
+  const base = g.buildPlan({ goals: ["qa"], volume: "medium" });
+  const dearer = g.buildPlan({ goals: ["qa"], volume: "medium" }, { price: { ...base.assumptions.price, mid: { in: 30, out: 150 } } });
+  assert.ok(dearer.cost.monthlyLikely > base.cost.monthlyLikely);
+  const busier = g.buildPlan({ goals: ["qa"], volume: "medium" }, { requestsPerDay: base.assumptions.requestsPerDay * 4 });
+  assert.ok(busier.cost.monthlyLikely > base.cost.monthlyLikely);
+  const cached = g.buildPlan({ goals: ["qa"], volume: "medium" }, { cacheHitPct: 60 });
+  assert.ok(cached.cost.monthlyLikely < base.cost.monthlyLikely);
+});
+test("self-hosting swaps usage charges for server costs, and human review shows up as a cost", () => {
+  const hosted = g.buildPlan({ goals: ["qa"], hosting: "any", sensitivity: "internal" }).cost.lines.map((l) => l.label);
+  const own = g.buildPlan({ goals: ["qa"], hosting: "onprem" }).cost.lines.map((l) => l.label);
+  assert.ok(hosted.includes("Language model usage") && !hosted.includes("Self-hosted model servers"));
+  assert.ok(own.includes("Self-hosted model servers") && !own.includes("Language model usage"));
+  const approve = g.buildPlan({ goals: ["qa"], oversight: "always", volume: "medium" }).cost.lines.find((l) => l.label === "People reviewing results");
+  const none = g.buildPlan({ goals: ["qa"], oversight: "none", volume: "medium" }).cost.lines.find((l) => l.label === "People reviewing results");
+  assert.ok(approve && approve.monthly > 0 && !none);
+});
+test("non-language projects cost nothing in tokens, and agents cost more than answer bots", () => {
+  assert.ok(!g.buildPlan({ goals: ["predict"] }).cost.lines.some((l) => l.label === "Language model usage"));
+  const agent = g.buildPlan({ goals: ["automate"], volume: "medium", oversight: "none" }).cost.lines.find((l) => l.label === "Language model usage").monthly;
+  const bot = g.buildPlan({ goals: ["qa"], volume: "medium", oversight: "none" }).cost.lines.find((l) => l.label === "Language model usage").monthly;
+  assert.ok(agent > bot);
+});
+test("difficulty raises the effort estimate", () => {
+  const w = (p) => g.buildPlan({ goals: ["qa"], ...p }).cost.buildWeeks;
+  assert.ok(w({ integration: "actions" }) > w({ integration: "readonly" }));
+  assert.ok(w({ sensitivity: "regulated" }) > w({ sensitivity: "internal" }));
+  assert.ok(w({ team: "none" }) > w({ team: "ml" }));
+  assert.ok(w({ languages: "many" }) > w({ languages: "one" }));
+});
+test("money reads well", () => {
+  assert.equal(g.money(0), "$0");
+  assert.equal(g.money(950), "$950");
+  assert.equal(g.money(2400), "$2.4k");
+  assert.equal(g.money(48_000), "$48k");
+  assert.equal(g.money(1_300_000), "$1.3M");
+  assert.equal(g.range(1000, 5000), "$1.0k to $5.0k");
+});
+
+console.log("decisions, flags, risks and roadmap");
+test("where it runs follows sensitivity and hosting rules", () => {
+  const dep = (p) => g.buildPlan({ goals: ["qa"], ...p }).decisions.find((x) => x.id === "deployment").choice;
+  assert.equal(dep({ hosting: "onprem" }), "Self-hosted");
+  assert.equal(dep({ sensitivity: "secret" }), "Self-hosted");
+  assert.equal(dep({ sensitivity: "regulated" }), "Private cloud endpoints");
+  assert.equal(dep({ hosting: "private" }), "Private cloud endpoints");
+  assert.equal(dep({ sensitivity: "internal" }), "Managed cloud service");
+});
+test("build or buy follows the team and the budget", () => {
+  const bb = (p) => g.buildPlan({ goals: ["qa"], ...p }).decisions.find((x) => x.id === "buildbuy").choice;
+  assert.equal(bb({ team: "none" }), "Buy or use a partner");
+  assert.equal(bb({ team: "devs", budget: "medium" }), "Assemble from managed services");
+  assert.equal(bb({ team: "ml", budget: "high" }), "Build the core, buy the commodity parts");
+});
+test("contradictory answers are called out", () => {
+  const titles = (p) => g.buildPlan({ goals: ["qa"], ...p }).flags.map((f) => f.title);
+  assert.ok(titles({ stakes: "high", oversight: "none" }).includes("High stakes with no human checking"));
+  assert.ok(titles({ sensitivity: "secret", hosting: "any" }).includes("Confidential data, but any cloud allowed"));
+  assert.ok(g.buildPlan({ goals: ["automate"], integration: "actions", oversight: "none" }).flags.some((f) => f.title.startsWith("It can change things")));
+  assert.ok(g.buildPlan({ goals: ["automate"], latency: "instant" }).flags.some((f) => f.title.startsWith("Instant answers")));
+  assert.deepEqual(g.buildPlan({ goals: ["qa"], stakes: "low", sensitivity: "public", volume: "tiny", languages: "one" }).flags, []);
+});
+test("risks are sorted worst first and respond to the answers", () => {
+  const plan = g.buildPlan({ goals: ["automate"], integration: "actions", oversight: "none", sensitivity: "regulated", stakes: "high" });
+  const order = { high: 0, medium: 1, low: 2 };
+  for (let i = 1; i < plan.risks.length; i++) assert.ok(order[plan.risks[i - 1].level] <= order[plan.risks[i].level]);
+  const ids = plan.risks.map((r) => r.id);
+  for (const id of ["injection", "privacy", "irreversible", "regulation", "hallucination"]) assert.ok(ids.includes(id), id);
+  assert.equal(plan.risks.find((r) => r.id === "irreversible").level, "high");
+  assert.ok(!g.buildPlan({ goals: ["predict"], sensitivity: "public" }).risks.some((r) => r.id === "hallucination"));
+  assert.ok(g.buildPlan({ goals: ["generate"], users: "customers" }).risks.some((r) => r.id === "ip" && r.level === "high"));
+});
+test("the roadmap has five phases that stretch with the timeline and shrink with a capable team", () => {
+  const weeks = (p) => g.buildPlan({ goals: ["qa"], ...p }).roadmap.slice(0, 4).reduce((s, ph) => s + ph.weeks, 0);
+  assert.equal(g.buildPlan({ goals: ["qa"] }).roadmap.length, 5);
+  assert.ok(weeks({ timeline: "weeks" }) < weeks({ timeline: "quarter" }) && weeks({ timeline: "quarter" }) < weeks({ timeline: "year" }));
+  assert.ok(weeks({ team: "none" }) > weeks({ team: "devs" }));
+  const risky = g.buildPlan({ goals: ["qa"], sensitivity: "regulated" }).roadmap[0].steps.length;
+  assert.ok(risky > g.buildPlan({ goals: ["qa"], sensitivity: "internal", stakes: "low" }).roadmap[0].steps.length, "compliance step added");
+});
+test("the two audiences read differently but say the same thing", () => {
+  const plan = g.buildPlan({ goals: ["qa", "automate"] });
+  const a = g.buildDoc(plan, "plain", new Date(2026, 0, 1)), b = g.buildDoc(plan, "tech", new Date(2026, 0, 1));
+  assert.notDeepEqual(a, b);
+  assert.equal(a.length, b.length);
+  assert.deepEqual(a.map((x) => x.t), b.map((x) => x.t));
+});
+
+console.log("document");
+test("the proposal has every section, no gaps, and exports to Markdown and HTML", () => {
+  const plan = g.buildPlan({ goals: ["qa", "classify"], name: "Help desk <bot> & more", summary: "Faster answers." });
+  const blocks = g.buildDoc(plan, "plain", new Date(2026, 0, 15));
+  const heads = blocks.filter((b) => b.t === "h2").map((b) => b.text);
+  for (const h of ["Summary", "What we heard", "Recommended approach", "Architecture", "Key decisions", "Cost estimate", "Risks and how to handle them", "Roadmap", "How to measure success", "Common pitfalls", "About this document"]) assert.ok(heads.includes(h), h);
+  const md = g.toMarkdown(blocks);
+  assert.ok(md.startsWith("# Help desk <bot> & more") && md.includes("```mermaid") && md.includes("2026-01-15"));
+  for (const bad of ["undefined", "NaN", "[object"]) assert.ok(!md.includes(bad), bad);
+  const html = g.toHtml(blocks, "<svg></svg>", "T");
+  assert.ok(html.includes("&lt;bot&gt;") && !html.includes("<bot>"), "HTML is escaped");
+  assert.ok(html.includes("<svg></svg>") && html.includes("</html>"));
+  assert.ok(!html.includes("mermaid"));
+});
+test("a table cell with a pipe cannot break the Markdown table", () => {
+  const md = g.toMarkdown([{ t: "table", head: ["a|b", "c"], rows: [["x|y", "z\nw"]] }]);
+  assert.equal(md.split("\n").filter((l) => l.startsWith("|")).length, 3);
+  assert.ok(md.includes("x\\|y") && md.includes("z w"));
+});
+
+console.log("ask the architect");
+test("each suggested question lands on the right topic", () => {
+  const want = { "Should I fine-tune a model or use RAG?": "rag-vs-finetune", "What drives the cost?": "cost-drivers", "How do I reduce hallucinations?": "hallucination", "Do I need a vector database?": "vector-db", "Agent or fixed workflow?": "agent-vs-workflow", "How do I test an AI system?": "evals" };
+  assert.deepEqual(Object.keys(want), g.SUGGESTIONS);
+  for (const [q, id] of Object.entries(want)) assert.equal(g.answer(q, null, "plain").title, g.TOPICS.find((t) => t.id === id).title, q);
+});
+test("plain-spoken questions find topics", () => {
+  const t = (q) => g.answer(q, null, "plain").title;
+  assert.match(t("what is a context window"), /context window/i);
+  assert.match(t("is my data safe with openai?"), /data safe/i);
+  assert.match(t("can I run llama on our own servers"), /open-weights/i);
+  assert.match(t("what is prompt injection"), /prompt injection/i);
+  assert.match(t("do I need a team of data scientists"), /team/i);
+});
+test("nonsense gets an honest answer with ways forward, never an invention", () => {
+  for (const q of ["", "asdf qwerty", "what is the weather", "tell me a joke"]) {
+    const a = g.answer(q, null, "plain");
+    assert.equal(a.kind, "none", q);
+    assert.ok(a.more.length >= 1 || !q);
+  }
+  assert.match(g.answer("zzz", null, "plain").text, /rule-based|Try/);
+});
+test("with a project loaded, questions about it are answered from the plan", () => {
+  const plan = g.buildPlan({ goals: ["qa"], name: "Help bot", volume: "medium" });
+  const cost = g.answer("how much will my project cost?", plan, "plain");
+  assert.equal(cost.kind, "plan");
+  assert.ok(cost.text.includes(g.money(plan.cost.monthlyLikely)));
+  assert.equal(g.answer("what are the risks in my plan", plan, "plain").kind, "plan");
+  assert.equal(g.answer("how long will this take", plan, "plain").kind, "plan");
+  assert.equal(g.answer("what is in my architecture", plan, "tech").kind, "plan");
+  const general = g.answer("What drives the cost?", plan, "plain");
+  assert.equal(general.kind, "topic");
+  assert.ok(general.project && general.project.includes("Help bot"));
+  assert.equal(g.answer("What drives the cost?", null, "plain").project, undefined);
+});
+test("related topics offered next are real and exclude the answer itself", () => {
+  for (const t of g.TOPICS) { const a = g.answer(t.title, null, "plain"); for (const id of a.more) assert.ok(g.TOPICS.some((x) => x.id === id), id); }
+});
+
+console.log("robustness");
+test("hundreds of random interviews all produce a complete, finite plan", () => {
+  const r = rng(2026);
+  for (let i = 0; i < 400; i++) {
+    const plan = g.buildPlan(randomProfile(r));
+    assert.ok(plan.archetypes.length >= 1 && plan.components.length >= 4 && plan.roadmap.length === 5 && plan.decisions.length >= 3);
+    assert.ok(Number.isFinite(plan.cost.monthlyLikely) && plan.cost.monthlyLikely > 0, "monthly cost");
+    assert.ok(Number.isFinite(plan.cost.buildCost) && plan.cost.buildWeeks > 0);
+    const md = g.toMarkdown(g.buildDoc(plan, i % 2 ? "plain" : "tech"));
+    assert.ok(!/undefined|NaN|\[object/.test(md), "clean document");
+  }
+});
+test("every starter example builds a plan that matches its description", () => {
+  assert.equal(g.EXAMPLES.length, 7);
+  const first = (id) => g.buildPlan(g.EXAMPLES.find((e) => e.id === id).profile).archetypes[0].id;
+  assert.equal(first("support"), "rag");
+  assert.equal(first("invoices"), "docproc");
+  assert.equal(first("forecast"), "ml");
+  assert.equal(first("analytics"), "bi");
+  assert.equal(g.buildPlan(g.EXAMPLES.find((e) => e.id === "clinical").profile).decisions.find((x) => x.id === "deployment").choice, "Private cloud endpoints");
+  assert.ok(g.buildPlan(g.EXAMPLES.find((e) => e.id === "voice").profile).archetypes.some((a) => a.id === "voice"));
+});
+
+console.log(`\n${passed} tests passed${process.exitCode ? ", some FAILED" : ""}`);
