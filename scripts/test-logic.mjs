@@ -993,4 +993,15 @@ test("the quick deploy guide inputs reach sensible routes", () => {
   assert.equal(r({ goals: ["qa"], users: "customers", volume: "small", sensitivity: "public", hosting: "any", team: "devs" }), "netlify");
 });
 
+test("the deck has a where-it-will-run slide with the recommended platform and the caution", () => {
+  const plan = g.buildPlan({ goals: ["qa"], users: "staff", volume: "small", sensitivity: "internal", hosting: "any" });
+  for (const mode of ["plain", "tech"]) {
+    const sl = g.buildSlides(plan, mode).find((x) => x.title === "Where it will run");
+    assert.ok(sl, "slide present");
+    assert.ok(sl.lead.includes(g.adviseDeployment(plan).primary.platform.name));
+    assert.ok(sl.notes.join(" ").includes(g.DEPLOY_REVIEWED));
+    assert.ok(!JSON.stringify(sl).includes("undefined"));
+  }
+});
+
 console.log(`\n${passed} tests passed${process.exitCode ? ", some FAILED" : ""}`);

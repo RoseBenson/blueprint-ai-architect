@@ -1,7 +1,9 @@
 import { CAUTION, CAUTION_TITLE, REVIEWED } from "../kb/caution";
 import { industryById } from "../kb/industries";
 import type { Mode } from "../kb/types";
+import { DEPLOY_REVIEWED } from "../kb/deploy";
 import { assessCompliance } from "./compliance";
+import { adviseDeployment } from "./deploy";
 import { money } from "./format";
 import { staleSentence } from "./freshness";
 import { areaInfo, OUTCOMES, reviewState, STATUSES } from "./governance";
@@ -59,6 +61,8 @@ export function buildSlides(plan: Plan, mode: Mode, valueInputs: Partial<ValueIn
     const outcome = (a: string) => { const r = extras.reviews.find((x) => x.area === a); return !r ? "Not yet reviewed" : `${OUTCOMES.find((o) => o.id === r.outcome)?.label ?? r.outcome}${rs.stale.includes(r.area) ? " (plan changed since)" : ""}${rs.altered.includes(r.area) ? " (record edited after it was made)" : ""}\n${r.name || "Unnamed"}${r.role ? `, ${r.role}` : ""}, ${r.date}`; };
     s.push({ title: "Ownership and sign-off", lead: `Owner: ${gov.owner || "not yet named"}. Status: ${STATUSES.find((x) => x.id === gov.status)?.label ?? gov.status}.${gov.nextReview ? ` Next review: ${gov.nextReview}.` : ""}`, table: { head: ["Review", "Outcome and reviewer"], rows: rs.required.map((a) => [areaInfo(a).label, outcome(a)]), firstColHeader: true }, notes: [`${CAUTION_TITLE}. ${CAUTION.review[mode]}`] });
   }
+  const dep = adviseDeployment(plan);
+  s.push({ title: "Where it will run", lead: `Suggested starting route: ${dep.primary.platform.name}.`, bullets: [dep.primary.why[mode], ...dep.primary.checks.map((c) => c[mode]), ...(dep.alternatives.length ? [`Other options: ${dep.alternatives.map((r) => r.platform.name).join("; ")}.`] : []), ...(dep.restricted ? ["Your answers restrict hosting: security and legal should confirm regions and data terms first."] : []), "Handover: transfer the repository, copy it into the company's organisation, or offer a template, then re-create secrets and connections."], notes: [`${CAUTION_TITLE}. ${CAUTION.deploy[mode]} Platform facts last checked ${DEPLOY_REVIEWED}.`] });
   s.push({ title: "Roadmap", table: { head: ["Phase", "Weeks", "Done when"], rows: plan.roadmap.map((ph) => [ph.name, String(ph.weeks), ph.exit[mode]]), firstColHeader: true } });
   s.push({ title: "What we need from you", bullets: [
     "Agree the first use case and one measure of success.",
