@@ -64,7 +64,7 @@ test("collectSources returns unique https URLs including every Reg source", () =
   for (const ind of g.INDUSTRIES) for (const r of ind.regs) for (const u of r.sources) assert.ok(urls.includes(u), u);
 });
 
-const base = { regsReviewed: "3 December 2026", vendorsReviewed: "3 December 2026" };
+const base = { regsReviewed: "3 December 2026", vendorsReviewed: "3 December 2026", deployReviewed: "3 December 2026" };
 const link = (status, url = "https://example.com/x") => ({ url, used: "Somewhere", status });
 
 test("buildReport: current content with ok links has no problems", () => {

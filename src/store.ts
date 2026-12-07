@@ -13,11 +13,11 @@ import type { CostAssumptions, Mode, Profile } from "./kb/types";
 
 export type View = "plan" | "ask" | "library" | "plans" | "register";
 export type Stage = "home" | "interview" | "results";
-export type ResultTab = "overview" | "architecture" | "cost" | "value" | "risks" | "compliance" | "security" | "readiness" | "review" | "roadmap" | "build" | "document";
+export type ResultTab = "overview" | "architecture" | "cost" | "value" | "risks" | "compliance" | "security" | "readiness" | "review" | "roadmap" | "build" | "deploy" | "document";
 export const RESULT_TABS: { id: ResultTab; label: string }[] = [
   { id: "overview", label: "Overview" }, { id: "architecture", label: "Architecture" }, { id: "cost", label: "Cost" }, { id: "value", label: "Value" },
   { id: "risks", label: "Risks" }, { id: "compliance", label: "Compliance" }, { id: "security", label: "Security" }, { id: "readiness", label: "Readiness" },
-  { id: "review", label: "Sign-off" }, { id: "roadmap", label: "Roadmap" }, { id: "build", label: "Build" }, { id: "document", label: "Document" },
+  { id: "review", label: "Sign-off" }, { id: "roadmap", label: "Roadmap" }, { id: "build", label: "Build" }, { id: "deploy", label: "Deploy" }, { id: "document", label: "Document" },
 ];
 
 /** An earlier saved state of a plan, kept so changes can be undone or compared. */

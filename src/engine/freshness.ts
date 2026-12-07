@@ -1,5 +1,6 @@
 import { INDUSTRIES, REGS_REVIEWED } from "../kb/industries";
 import { VENDORS_REVIEWED } from "../kb/vendors";
+import { PLATFORMS } from "../kb/deploy";
 import { VALUE_READING } from "../kb/caution";
 
 /** Content freshness helpers. Pure: no network, no DOM. */
@@ -58,6 +59,7 @@ export function collectSources(): SourceRef[] {
     map.set(url, list);
   };
   for (const ind of INDUSTRIES) for (const r of ind.regs) for (const u of r.sources) add(u, `${ind.label}: ${r.name}`);
+  for (const p of PLATFORMS) for (const u of p.sources) add(u, `Deploy: ${p.name}`);
   for (const v of VALUE_READING) add(v.url, `Value reading: ${v.label}`);
   return [...map.entries()].map(([url, used]) => ({ url, used: used.join("; ") }));
 }
@@ -82,14 +84,16 @@ export interface ReportInput {
   now: Date;
   regsReviewed: string;
   vendorsReviewed: string;
+  deployReviewed: string;
   links: LinkResult[];
 }
 
 export function buildReport(input: ReportInput): { markdown: string; problems: boolean } {
-  const { now, regsReviewed, vendorsReviewed, links } = input;
+  const { now, regsReviewed, vendorsReviewed, deployReviewed, links } = input;
   const rows: [string, string, string][] = [
     ["Sector rules and standards", "REGS_REVIEWED", regsReviewed],
     ["Example products", "VENDORS_REVIEWED", vendorsReviewed],
+    ["Deployment platforms", "DEPLOY_REVIEWED", deployReviewed],
   ];
   const stale = rows.map(([, , s]) => isStale(s, now));
   const dead = links.filter((l) => l.status !== "unchecked" && classifyStatus(l.status, l.url) === "dead");
@@ -119,9 +123,9 @@ export function buildReport(input: ReportInput): { markdown: string; problems: b
   L.push("");
   L.push("## What to do", "",
     "- [ ] Re-read the sources for each sector rule and vendor fact, and correct any wording that has changed.",
-    "- [ ] Replace or remove dead links in `src/kb/industries.ts` and `src/kb/caution.ts`.",
+    "- [ ] Replace or remove dead links in `src/kb/industries.ts`, `src/kb/deploy.ts` and `src/kb/caution.ts`.",
     "- [ ] Open each link listed as needing a manual look and confirm it still works.",
-    "- [ ] Update `REGS_REVIEWED` and `VENDORS_REVIEWED` in code to today's date.",
+    "- [ ] Update `REGS_REVIEWED`, `VENDORS_REVIEWED` and `DEPLOY_REVIEWED` in code to today's date.",
     "- [ ] Run `npm test`.", "");
   L.push(`Checked ${links.length} links.`);
   return { markdown: L.join("\n") + "\n", problems };

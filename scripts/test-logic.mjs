@@ -11,8 +11,8 @@ const dir = mkdtempSync(join(tmpdir(), "architect-"));
 const out = join(dir, "logic.mjs");
 await build({
   stdin: {
-    contents: 'export * from "./src/ai";' + ["plan", "cost", "diagram", "doc", "ask", "format", "compare", "compliance", "value", "readiness", "security", "evalplan", "vendors", "sequence", "iac", "deck", "share", "zip", "brand", "governance", "register", "slides", "docx", "pptx", "merge"].map((m) => `export * from "./src/engine/${m}";`).join("") +
-      ["archetypes", "components", "questions", "risks", "topics", "examples", "types", "industries", "readiness", "vendors", "caution"].map((m) => `export * from "./src/kb/${m}";`).join(""),
+    contents: 'export * from "./src/ai";' + ["plan", "cost", "diagram", "doc", "ask", "format", "compare", "compliance", "value", "readiness", "security", "evalplan", "vendors", "sequence", "iac", "deck", "share", "zip", "brand", "governance", "register", "slides", "docx", "pptx", "merge", "deploy", "freshness"].map((m) => `export * from "./src/engine/${m}";`).join("") +
+      ["archetypes", "components", "questions", "risks", "topics", "examples", "types", "industries", "readiness", "vendors", "caution", "deploy"].map((m) => `export * from "./src/kb/${m}";`).join(""),
     resolveDir: root, loader: "ts",
   },
   bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "error",
@@ -945,6 +945,44 @@ test("merging backups keeps the newer copy, keeps the older in history and combi
   const again = g.mergeSaved(r.saved, incoming);
   assert.deepEqual([again.added, again.updated], [0, 0], "merging the same file twice changes nothing");
   assert.equal(again.saved.length, 3);
+});
+
+
+const route = (p) => g.adviseDeployment(g.buildPlan(p)).primary.platform.id;
+test("the deployment route follows the answers", () => {
+  assert.equal(route({ goals: ["qa"], hosting: "onprem" }), "selfhost");
+  assert.equal(route({ goals: ["qa"], sensitivity: "regulated" }), "cloud");
+  assert.equal(route({ goals: ["qa"], hosting: "private" }), "cloud");
+  assert.equal(route({ goals: ["automate"], integration: "actions", team: "none", users: "staff", sensitivity: "internal" }), "n8n");
+  assert.equal(route({ goals: ["qa"], users: "customers", volume: "small", sensitivity: "public" }), "netlify");
+  assert.equal(route({ goals: ["qa"], volume: "huge", users: "staff", sensitivity: "internal" }), "cloudrun");
+  assert.equal(route({ goals: ["qa"], users: "staff", volume: "small", sensitivity: "internal" }), "render");
+});
+test("deployment advice is complete and never prints undefined, for every example", () => {
+  const ex = g.EXAMPLES ?? [];
+  for (const e of ex) {
+    const plan = g.buildPlan(e.profile ?? e);
+    const a = g.adviseDeployment(plan);
+    assert.ok(a.alternatives.length <= 3);
+    assert.ok(!a.alternatives.some((r) => r.platform.id === a.primary.platform.id));
+    assert.ok(!JSON.stringify(a).includes("undefined"));
+    const doc = g.buildDoc(plan, "plain");
+    assert.ok(doc.some((b) => b.t === "h2" && b.text === "Deployment and handover"));
+    assert.ok(!JSON.stringify(doc).includes("undefined"));
+  }
+});
+test("the platform knowledge base is well formed", () => {
+  const ids = ["netlify", "vercel", "cloudflare", "render", "railway", "flyio", "cloudrun", "cloud", "selfhost", "n8n", "powerautomate"];
+  assert.deepEqual(g.PLATFORMS.map((p) => p.id).sort(), ids.sort());
+  for (const p of g.PLATFORMS) {
+    assert.ok(p.unchecked.length > 0, p.id + " lists what could not be confirmed");
+    for (const u of p.sources) assert.ok(u.startsWith("https://"), u);
+    for (const k of ["tagline", "bestFor", "notFor", "cost", "data", "moving"]) assert.ok(p[k].plain && p[k].tech, p.id + k);
+  }
+  assert.equal(g.METHODS.length, 3);
+  assert.ok(g.METHODS.every((m) => m.steps.length > 2));
+  assert.ok(g.HANDOVER_CHECKLIST.length >= 4);
+  assert.ok(g.collectSources().some((x) => x.used.startsWith("Deploy:")));
 });
 
 console.log(`\n${passed} tests passed${process.exitCode ? ", some FAILED" : ""}`);

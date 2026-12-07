@@ -4,7 +4,7 @@ import { REGS_REVIEWED } from "./industries";
 /** One place for the "take this with caution" wording, so every screen, the document and the slides say the same thing. */
 export const REVIEWED = REGS_REVIEWED;
 
-export type CautionArea = "overview" | "cost" | "value" | "compliance" | "security" | "readiness" | "build" | "ai" | "review";
+export type CautionArea = "overview" | "cost" | "value" | "compliance" | "security" | "readiness" | "build" | "deploy" | "ai" | "review";
 
 export const CAUTION_TITLE = "Take with caution";
 
@@ -30,6 +30,9 @@ export const CAUTION: Record<CautionArea, Dual> = {
   build: d(
     "Everything here is a starting point to check. Targets are illustrative, not industry standards. Product names, owners, licences and hosting options change quickly. The infrastructure code was written from documentation and has not been run through terraform validate.",
     "Evaluation targets are illustrative defaults with no standard basis. Vendor facts were checked against public sources on the review date for many entries but not all. Terraform was written against current provider documentation and not validated by running it."),
+  deploy: d(
+    "Hosting platforms change their prices, limits, regions and terms often. These notes were read from the providers' own pages on the date shown, and each platform lists what we could not confirm. Check the current pages and your own contract before choosing, and have your security and legal people confirm where data will be held. The recommendation is a starting point from your answers, not a procurement decision.",
+    "Platform facts (pricing model, limits, certifications, regions, transfer behaviour) were read from official documentation on the review date; unverified items are listed per platform and the workflow and self-hosting entries are partly from general knowledge. Routing is rule-based from the profile. Verify current terms, data-processing agreements and residency with the provider before committing."),
   review: d(
     "Sign-offs here are notes typed into this browser. They are not verified identities or legal signatures, and anyone with the file or link could edit them. A sign-off only covers the plan as it was when it was recorded, so it is marked out of date when the answers change. A built-in check can show that a record was edited by hand afterwards, but anyone can get round it, so it does not prove who made a record.",
     "Review records are self-entered text stored with the plan. There is no authentication, tamper protection or audit trail. Each record carries a fingerprint of the answers and cost assumptions it covered and is shown as out of date when they change. An edit check (a non-secret hash of the record) flags hand edits to a backup file, but anyone can recompute it. Use your own approval system where a formal record is required."),

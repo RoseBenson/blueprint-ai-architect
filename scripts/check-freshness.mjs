@@ -17,7 +17,7 @@ const dir = mkdtempSync(join(tmpdir(), "freshness-"));
 const out = join(dir, "fresh.mjs");
 await build({
   stdin: {
-    contents: 'export * from "./src/engine/freshness";export { REGS_REVIEWED } from "./src/kb/industries";export { VENDORS_REVIEWED } from "./src/kb/vendors";',
+    contents: 'export * from "./src/engine/freshness";export { REGS_REVIEWED } from "./src/kb/industries";export { VENDORS_REVIEWED } from "./src/kb/vendors";export { DEPLOY_REVIEWED } from "./src/kb/deploy";',
     resolveDir: root, loader: "ts",
   },
   bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "error",
@@ -56,7 +56,7 @@ else {
   await Promise.all(Array.from({ length: 6 }, worker));
 }
 
-const { markdown, problems } = f.buildReport({ now, regsReviewed: f.REGS_REVIEWED, vendorsReviewed: f.VENDORS_REVIEWED, links });
+const { markdown, problems } = f.buildReport({ now, regsReviewed: f.REGS_REVIEWED, vendorsReviewed: f.VENDORS_REVIEWED, deployReviewed: f.DEPLOY_REVIEWED, links });
 writeFileSync(join(root, "freshness-report.md"), markdown);
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `problems=${problems}\n`);
 console.log(`Report written to freshness-report.md (problems=${problems})`);

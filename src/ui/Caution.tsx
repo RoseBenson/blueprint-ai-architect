@@ -1,4 +1,5 @@
 import { CAUTION, CAUTION_TITLE, REVIEWED, type CautionArea } from "../kb/caution";
+import { DEPLOY_REVIEWED } from "../kb/deploy";
 import { staleSentence } from "../engine/freshness";
 import type { Mode } from "../kb/types";
 
@@ -9,7 +10,7 @@ export default function Caution({ area, mode, dated = false }: { area: CautionAr
     <aside className="caution" role="note" aria-label={CAUTION_TITLE}>
       <strong>{CAUTION_TITLE}.</strong> {CAUTION[area][mode]}
       {stale && <strong className="stale"> {stale}</strong>}
-      {dated && <span className="when"> Rules and product facts last checked {REVIEWED}.</span>}
+      {dated && <span className="when"> {area === "deploy" ? `Platform facts last checked ${DEPLOY_REVIEWED}.` : `Rules and product facts last checked ${REVIEWED}.`}</span>}
     </aside>
   );
 }

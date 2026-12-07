@@ -10,6 +10,8 @@ import { emptyExtras, type Extras } from "./share";
 import { computeValue, defaultValueInputs } from "./value";
 import { buildShortlist, hostingNote } from "./vendors";
 import { VENDORS_REVIEWED } from "../kb/vendors";
+import { adviseDeployment } from "./deploy";
+import { DEPLOY_REVIEWED, HANDOVER_CHECKLIST, METHODS } from "../kb/deploy";
 import { DEFAULT_ACCENT, darken, type Brand } from "./brand";
 import { staleSentence } from "./freshness";
 import { areaInfo, OUTCOMES, reviewState, STATUSES } from "./governance";
@@ -153,6 +155,18 @@ export function buildDoc(plan: Plan, mode: Mode, date = new Date(), extras: Extr
   b.push({ t: "table", head: ["Part", "Examples to look at"], rows: short.filter((s) => s.products.length).map((s) => [s.label, s.products.map((x) => x.name).join("; ")]) });
   b.push({ t: "note", text: `Examples only, last reviewed ${VENDORS_REVIEWED}. Products and terms change quickly: check current capabilities, pricing and data terms, and run your own test set before choosing. ${VENDORS_NOTE}` });
   b.push({ t: "note", text: `${CAUTION_TITLE}. ${CAUTION.build[mode]}` });
+
+  const adv = adviseDeployment(plan);
+  b.push({ t: "h2", text: "Deployment and handover" });
+  b.push({ t: "p", text: adv.shape[mode] });
+  b.push({ t: "p", text: `Recommended starting route: ${adv.primary.platform.name}. ${adv.primary.why[mode]}` });
+  if (adv.primary.checks.length) b.push({ t: "ul", items: adv.primary.checks.map((c) => c[mode]) });
+  if (adv.alternatives.length) b.push({ t: "ul", items: adv.alternatives.map((r) => `${r.platform.name}: ${r.why[mode]}`) });
+  if (adv.restricted) b.push({ t: "note", text: "The answers restrict where this can run. Have security and legal confirm hosting, regions and data terms before using a shared hosting service." });
+  b.push({ t: "h3", text: "Handing it over" });
+  b.push({ t: "table", head: ["Method", "Use it when", "What to re-check or rebuild"], rows: METHODS.map((x) => [x.name, x.when[mode], x.loses[mode]]) });
+  b.push({ t: "table", head: ["Before and after handover", "Check"], rows: HANDOVER_CHECKLIST.flatMap((g) => g.items.map((it) => [g.title, it[mode]])) });
+  b.push({ t: "note", text: `${CAUTION_TITLE}. ${CAUTION.deploy[mode]} Platform facts last checked ${DEPLOY_REVIEWED}.` });
 
   const ready = assessReadiness(extras.ready, plan);
   if (ready.verdict) {
