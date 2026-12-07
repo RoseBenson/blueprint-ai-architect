@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { buildRegister, registerToCsv, registerToXlsx, statusLabel } from "../engine/register";
 import { STATUSES, type Status } from "../engine/governance";
 import { download } from "../export";
+import { importMessage } from "./importMessage";
 import { store, useStore } from "../store";
 
 const PILL: Record<string, string> = { approved: "low", "in review": "medium", "changes requested": "high", "not reviewed": "medium", "out of date": "high" };
@@ -9,6 +10,14 @@ const TIER: Record<string, string> = { "High-risk": "high", "Limited-risk": "med
 
 export default function RegisterView() {
   const s = useStore();
+  const file = useRef<HTMLInputElement>(null);
+  const [msg, setMsg] = useState("");
+  const merge = async (f: File | undefined) => {
+    if (!f) return;
+    const r = store.importSaved(await f.text());
+    setMsg(r.read ? importMessage(r) : "That file did not contain any plans.");
+    if (file.current) file.current.value = "";
+  };
   const rows = useMemo(() => buildRegister(s.saved), [s.saved]);
   const stamp = new Date().toISOString().slice(0, 10);
   const high = rows.filter((r) => r.tier === "High-risk").length;
@@ -35,8 +44,11 @@ export default function RegisterView() {
           </section>
           <div className="toolbar">
             <button className="btn primary" onClick={() => download(`ai-system-register-${stamp}.xlsx`, registerToXlsx(rows) as BlobPart, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}>Download Excel</button>
+            <button className="btn" onClick={() => file.current?.click()}>Merge a teammate's backup</button>
+            <input ref={file} type="file" accept="application/json,.json" hidden aria-label="Merge a teammate's backup" onChange={(e) => void merge(e.target.files?.[0])} />
             <button className="btn" onClick={() => download(`ai-system-register-${stamp}.csv`, registerToCsv(rows), "text/csv;charset=utf-8")}>Download CSV</button>
           </div>
+          {msg && <p className="note" role="status">{msg}</p>}
           <div className="table-wrap">
             <table className="register">
               <thead><tr><th>System</th><th>Likely category</th><th>Owner</th><th>Status</th><th>Next review</th><th>Sign-off</th><th /></tr></thead>
@@ -48,7 +60,7 @@ export default function RegisterView() {
                     <td><input aria-label={`Owner of ${r.name}`} value={r.owner} maxLength={80} placeholder="Name an owner" onChange={(e) => store.setSavedGov(r.id, { owner: e.target.value })} /></td>
                     <td><select aria-label={`Status of ${r.name}`} value={r.status} onChange={(e) => store.setSavedGov(r.id, { status: e.target.value as Status })}>{STATUSES.map((x) => <option key={x.id} value={x.id}>{statusLabel(x.id)}</option>)}</select></td>
                     <td><input type="date" aria-label={`Next review of ${r.name}`} value={r.nextReview} onChange={(e) => store.setSavedGov(r.id, { nextReview: e.target.value })} />{r.overdue && <><br /><span className="pill high">Overdue</span></>}</td>
-                    <td><span className={"pill " + PILL[r.review]}>{r.review}</span><br /><span className="fine">{r.signoffs} approved</span></td>
+                    <td><span className={"pill " + PILL[r.review]}>{r.review}</span><br /><span className="fine">{r.signoffs} approved</span>{r.altered > 0 && <><br /><span className="pill high">{r.altered} edited after signing</span></>}</td>
                     <td><button className="btn" onClick={() => { store.open(r.id); store.setTab("review"); }}>Open</button></td>
                   </tr>
                 ))}

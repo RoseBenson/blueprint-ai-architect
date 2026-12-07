@@ -11,7 +11,7 @@ const dir = mkdtempSync(join(tmpdir(), "architect-"));
 const out = join(dir, "logic.mjs");
 await build({
   stdin: {
-    contents: 'export * from "./src/ai";' + ["plan", "cost", "diagram", "doc", "ask", "format", "compare", "compliance", "value", "readiness", "security", "evalplan", "vendors", "sequence", "iac", "deck", "share", "zip", "brand", "governance", "register", "slides", "docx", "pptx"].map((m) => `export * from "./src/engine/${m}";`).join("") +
+    contents: 'export * from "./src/ai";' + ["plan", "cost", "diagram", "doc", "ask", "format", "compare", "compliance", "value", "readiness", "security", "evalplan", "vendors", "sequence", "iac", "deck", "share", "zip", "brand", "governance", "register", "slides", "docx", "pptx", "merge"].map((m) => `export * from "./src/engine/${m}";`).join("") +
       ["archetypes", "components", "questions", "risks", "topics", "examples", "types", "industries", "readiness", "vendors", "caution"].map((m) => `export * from "./src/kb/${m}";`).join(""),
     resolveDir: root, loader: "ts",
   },
@@ -908,6 +908,43 @@ test("the PowerPoint file has a master, layout, theme and one slide per slide, w
     assert.equal(!!Object.keys(p).find((n) => n.startsWith("ppt/media/")), label === "branded");
     for (let i = 1; i <= slides.length; i++) { const ids = [...txt(p["ppt/slides/slide" + i + ".xml"]).matchAll(/<p:cNvPr id="(\d+)"/g)].map((m) => m[1]); assert.equal(new Set(ids).size, ids.length, "shape ids unique on slide " + i); }
   }
+});
+
+console.log("merge and edit check");
+test("a sign-off carries an edit check that reveals hand edits but is not a signature", () => {
+  const body = { area: "security", name: "Kim", role: "CISO", date: "2026-12-01", outcome: "approved", comment: "ok", fingerprint: "abc" };
+  const r = { ...body, seal: g.sealReview(body) };
+  assert.equal(g.isAltered(r), false);
+  assert.equal(g.isAltered({ ...r, outcome: "rejected" }), true);
+  assert.equal(g.isAltered({ ...r, name: "Someone else" }), true);
+  assert.equal(g.isAltered({ ...r, seal: "" }), false, "records from before the check existed are not flagged");
+  assert.equal(g.cleanReviews([r])[0].seal, r.seal);
+  const plan = g.buildPlan(ex2("support"));
+  const good = { ...body, fingerprint: g.fingerprint(plan) };
+  const st = g.reviewState(plan, [{ ...good, seal: g.sealReview(good) }, { ...r, area: "legal", outcome: "approved" }]);
+  assert.deepEqual(st.altered, ["legal"]);
+});
+test("merging backups keeps the newer copy, keeps the older in history and combines sign-offs", () => {
+  const rev = (area, date, name) => ({ area, name, role: "", date, outcome: "approved", comment: "", fingerprint: "f", seal: "" });
+  const mk = (id, savedAt, users, reviews = [], history = []) => ({ id, savedAt, profile: { users }, overrides: {}, extras: { ...g.emptyExtras(), reviews }, history });
+  const local = [mk("a", 200, "staff", [rev("security", "2026-12-02", "Local")]), mk("b", 100, "staff")];
+  const incoming = [mk("a", 100, "public", [rev("security", "2026-11-01", "Old"), rev("legal", "2026-12-01", "Pat")]), mk("c", 300, "staff"), mk("b", 150, "staff")];
+  const r = g.mergeSaved(local, incoming);
+  assert.deepEqual([r.added, r.updated, r.kept], [1, 2, 0]);
+  assert.deepEqual(r.saved.map((x) => x.id), ["c", "a", "b"].sort((x, y) => r.saved.find((s) => s.id === y).savedAt - r.saved.find((s) => s.id === x).savedAt));
+  const a = r.saved.find((x) => x.id === "a");
+  assert.equal(a.savedAt, 200, "the newer local copy wins");
+  assert.equal(a.profile.users, "staff");
+  assert.equal(a.history.length, 1, "the older answers are kept in the history");
+  assert.equal(a.history[0].profile.users, "public");
+  assert.equal(a.extras.reviews.find((x) => x.area === "security").name, "Local");
+  assert.ok(a.extras.reviews.some((x) => x.area === "legal" && x.name === "Pat"));
+  const b = r.saved.find((x) => x.id === "b");
+  assert.equal(b.savedAt, 150);
+  assert.equal(b.history.length, 0, "identical answers are not added to the history");
+  const again = g.mergeSaved(r.saved, incoming);
+  assert.deepEqual([again.added, again.updated], [0, 0], "merging the same file twice changes nothing");
+  assert.equal(again.saved.length, 3);
 });
 
 console.log(`\n${passed} tests passed${process.exitCode ? ", some FAILED" : ""}`);

@@ -12,6 +12,7 @@ function AreaCard({ area, plan, saved }: { area: ReviewArea; plan: Plan; saved: 
   const rs = reviewState(plan, s.extras.reviews);
   const rec = s.extras.reviews.find((r) => r.area === area);
   const stale = rs.stale.includes(area);
+  const altered = rs.altered.includes(area);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(rec?.name ?? "");
   const [role, setRole] = useState(rec?.role ?? "");
@@ -25,7 +26,7 @@ function AreaCard({ area, plan, saved }: { area: ReviewArea; plan: Plan; saved: 
         {!rec ? <span className="pill medium">Not reviewed</span> : stale ? <span className="pill high">Out of date</span> : <span className={"pill " + CHIP[rec.outcome]}>{OUTCOMES.find((o) => o.id === rec.outcome)?.label}</span>}
       </div>
       {rec && (
-        <p className="fine">{rec.name || "Unnamed"}{rec.role ? `, ${rec.role}` : ""}, {rec.date}.{rec.comment ? ` "${rec.comment}"` : ""}{stale ? " The plan has changed since this was recorded, so it needs another look." : ""}</p>
+        <p className="fine">{rec.name || "Unnamed"}{rec.role ? `, ${rec.role}` : ""}, {rec.date}.{rec.comment ? ` "${rec.comment}"` : ""}{stale ? " The plan has changed since this was recorded, so it needs another look." : ""}{altered ? " This record was edited after it was made (for example in a backup file). Ask the reviewer to confirm it." : ""}</p>
       )}
       {!open ? (
         <div className="toolbar"><button className="btn" onClick={() => setOpen(true)} disabled={!saved}>{rec ? "Record a new review" : "Record a review"}</button>{rec && <button className="btn quiet" onClick={() => store.removeReview(area)}>Clear</button>}</div>

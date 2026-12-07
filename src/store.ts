@@ -1,10 +1,11 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { answer } from "./engine/ask";
 import { buildPlan, type Plan } from "./engine/plan";
-import { cleanBrand, emptyBrand, type Brand } from "./engine/brand";
+import { cleanBrand, emptyBrand, isBranded, type Brand } from "./engine/brand";
 import { cleanExtras, codeFromHash, decodeShare, emptyExtras, type Extras } from "./engine/share";
 import { buildPlan as planFor } from "./engine/plan";
-import { fingerprint, today, type Gov, type Outcome, type Review, type ReviewArea } from "./engine/governance";
+import { mergeSaved } from "./engine/merge";
+import { cleanReviews, fingerprint, sealReview, today, type Gov, type Outcome, type Review, type ReviewArea } from "./engine/governance";
 import type { Cloud } from "./engine/iac";
 import type { ValueInputs } from "./engine/value";
 import { QUESTIONS, normalizeProfile } from "./kb/questions";
@@ -165,7 +166,10 @@ export const store = {
   /** Records a review for the plan as it is now. Replaces the earlier record for that area. */
   addReview(r: { area: ReviewArea; name: string; role: string; outcome: Outcome; comment: string; date?: string }) {
     const fp = fingerprint(planFor(state.profile, state.overrides));
-    const review: Review = { area: r.area, name: r.name.trim().slice(0, 80), role: r.role.trim().slice(0, 80), date: r.date ?? today(), outcome: r.outcome, comment: r.comment.trim().slice(0, 500), fingerprint: fp };
+    const body = { area: r.area, name: r.name.trim().slice(0, 80), role: r.role.trim().slice(0, 80), date: r.date ?? today(), outcome: r.outcome, comment: r.comment.trim().slice(0, 500), fingerprint: fp };
+    const clean = cleanReviews([{ ...body, seal: "" }])[0];
+    if (!clean) return;
+    const review: Review = { ...clean, seal: sealReview(clean) };
     const reviews = [review, ...state.extras.reviews.filter((x) => x.area !== r.area)];
     upd({ extras: { ...state.extras, reviews }, saved: state.saved.map((x) => (x.id === state.currentId ? { ...x, extras: { ...x.extras, reviews } } : x)) });
   },
@@ -206,17 +210,19 @@ export const store = {
     if (x) upd({ view: "plan", stage: "interview", step: 0, profile: { ...x.profile, name: `${x.name} (copy)` }, overrides: x.overrides, extras: x.extras, tab: "overview", currentId: null });
   },
   remove(id: string) { upd({ saved: state.saved.filter((x) => x.id !== id), currentId: state.currentId === id ? null : state.currentId }); },
-  /** Adds plans from a backup file. Returns how many were read. */
-  importSaved(json: string): number {
+  /** Merges plans from a backup file into the saved ones. The newer copy of a plan wins and the older one goes into its history. */
+  importSaved(json: string): { read: number; added: number; updated: number; kept: number } {
+    const none = { read: 0, added: 0, updated: 0, kept: 0 };
     let data: unknown;
-    try { data = JSON.parse(json); } catch { return 0; }
+    try { data = JSON.parse(json); } catch { return none; }
     const list = isObj(data) && Array.isArray(data.plans) ? data.plans : [];
     const ok = list.map(cleanSaved).filter((x): x is Saved => !!x);
     const defaults = isObj(data) ? cleanDefaults(data.orgDefaults) : {};
     const brand = isObj(data) && isObj(data.brand) ? cleanBrand(data.brand) : null;
-    if (brand) upd({ brand });
-    if (ok.length || Object.keys(defaults).length) upd({ saved: [...ok, ...state.saved.filter((s) => !ok.some((o) => o.id === s.id))].slice(0, 100), orgDefaults: Object.keys(defaults).length ? defaults : state.orgDefaults });
-    return ok.length;
+    if (brand && !isBranded(state.brand)) upd({ brand });
+    const m = mergeSaved(state.saved, ok, MAX_HISTORY);
+    if (ok.length || Object.keys(defaults).length) upd({ saved: m.saved, orgDefaults: Object.keys(defaults).length && !Object.keys(state.orgDefaults).length ? defaults : state.orgDefaults, extras: state.currentId ? (m.saved.find((x) => x.id === state.currentId)?.extras ?? state.extras) : state.extras });
+    return { read: ok.length, added: m.added, updated: m.updated, kept: m.kept };
   },
   /** Opens a plan from a share code. It is not saved until you choose to save it. */
   openShared(code: string): boolean {

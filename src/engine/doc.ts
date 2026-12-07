@@ -175,7 +175,7 @@ export function buildDoc(plan: Plan, mode: Mode, date = new Date(), extras: Extr
     ] });
     b.push({ t: "table", head: ["Review", "Outcome", "Reviewer", "Date", "Comment"], rows: rs.required.map((a) => {
       const r = extras.reviews.find((x) => x.area === a);
-      return [areaInfo(a).label, r ? `${OUTCOMES.find((o) => o.id === r.outcome)?.label ?? r.outcome}${rs.stale.includes(a) ? " (the plan has changed since)" : ""}` : "Not yet reviewed", r ? [r.name, r.role].filter(Boolean).join(", ") || "Unnamed" : "", r?.date ?? "", r?.comment ?? ""];
+      return [areaInfo(a).label, r ? `${OUTCOMES.find((o) => o.id === r.outcome)?.label ?? r.outcome}${rs.stale.includes(a) ? " (the plan has changed since)" : ""}${rs.altered.includes(a) ? " (record edited after it was made)" : ""}` : "Not yet reviewed", r ? [r.name, r.role].filter(Boolean).join(", ") || "Unnamed" : "", r?.date ?? "", r?.comment ?? ""];
     }) });
     b.push({ t: "note", text: `${CAUTION_TITLE}. ${CAUTION.review[mode]}` });
   }

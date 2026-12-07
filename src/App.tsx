@@ -1,11 +1,14 @@
+import { lazy, Suspense } from "react";
 import { store, useStore, type View } from "./store";
-import Ask from "./ui/Ask";
 import Home from "./ui/Home";
 import Interview from "./ui/Interview";
-import Library from "./ui/Library";
-import Plans from "./ui/Plans";
-import RegisterView from "./ui/RegisterView";
-import Results from "./ui/Results";
+
+// screens that are not needed to start the interview load when first opened
+const Ask = lazy(() => import("./ui/Ask"));
+const Library = lazy(() => import("./ui/Library"));
+const Plans = lazy(() => import("./ui/Plans"));
+const RegisterView = lazy(() => import("./ui/RegisterView"));
+const Results = lazy(() => import("./ui/Results"));
 import { InstallButton } from "./ui/Install";
 
 const NAV: { id: View; label: string }[] = [
@@ -39,11 +42,13 @@ export default function App() {
         </div>
       </header>
       <main className="main">
+        <Suspense fallback={<p className="fine" role="status">Loading…</p>}>
         {s.view === "plan" && (s.stage === "home" ? <Home /> : s.stage === "interview" ? <Interview /> : <Results />)}
         {s.view === "ask" && <Ask />}
         {s.view === "library" && <Library />}
         {s.view === "register" && <RegisterView />}
         {s.view === "plans" && <Plans />}
+        </Suspense>
       </main>
       <footer className="foot">Blueprint is a rule-based planning aid that runs in your browser. Estimates are indicative and prices are placeholders. Not legal or financial advice.</footer>
     </div>

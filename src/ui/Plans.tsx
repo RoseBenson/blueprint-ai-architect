@@ -8,6 +8,7 @@ import { QUESTIONS, normalizeProfile } from "../kb/questions";
 import type { Profile } from "../kb/types";
 import BrandCard from "./BrandCard";
 import Compare from "./Compare";
+import { importMessage } from "./importMessage";
 
 const DEFAULT_FIELDS = ["industry", "hosting", "sensitivity", "stakes", "oversight", "team", "budget", "languages"] as const;
 const when = (t: number) => new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -29,8 +30,8 @@ export default function Plans() {
   const exportAll = () => download("ai-architect-plans.json", JSON.stringify({ app: "ai-architect", version: 3, plans: s.saved, orgDefaults: s.orgDefaults, brand: s.brand }, null, 2), "application/json");
   const onFile = async (f: File | undefined) => {
     if (!f) return;
-    const n = store.importSaved(await f.text());
-    flash(n ? `Imported ${n} plan${n === 1 ? "" : "s"}.` : "That file did not contain any plans.");
+    const r = store.importSaved(await f.text());
+    flash(r.read ? importMessage(r) : "That file did not contain any plans.");
     if (file.current) file.current.value = "";
   };
   const copyLink = async (x: Saved) => flash((await copyText(link(x))) ? "Link copied. Anyone with it can open this plan; nothing is stored on a server." : "Could not copy the link.");

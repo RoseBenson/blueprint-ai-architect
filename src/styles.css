@@ -340,3 +340,4 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; ba
 .register th, .register td { padding: 8px 10px; }
 .tiles.compact { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .field input[type=color] { padding: 4px; height: 46px; width: 100%; cursor: pointer; }
+.welcome .steps { margin: 8px 0 0 20px; display: grid; gap: 6px; }

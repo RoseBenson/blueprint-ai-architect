@@ -23,6 +23,8 @@ export interface RegisterRow {
   review: ReviewStatus;
   /** For example "3 of 6". */
   signoffs: string;
+  /** Sign-offs whose record no longer matches its edit check. */
+  altered: number;
   monthlyCost: number;
   updated: string;
 }
@@ -49,6 +51,7 @@ export function buildRegister(saved: RegisterSource[], now = new Date()): Regist
       overdue: !!gov.nextReview && gov.nextReview < today && gov.status !== "retired",
       review: rs.status,
       signoffs: `${rs.approved} of ${rs.required.length}`,
+      altered: rs.altered.length,
       monthlyCost: Math.round(plan.cost.monthlyLikely),
       updated: iso(x.savedAt),
     };
@@ -57,9 +60,9 @@ export function buildRegister(saved: RegisterSource[], now = new Date()): Regist
 
 export const statusLabel = (s: Status) => STATUSES.find((x) => x.id === s)?.label ?? s;
 
-export const REGISTER_COLUMNS = ["System", "Sector", "Pattern", "EU AI Act category (likely)", "High risks", "Owner", "Status", "Next review", "Review overdue", "Sign-off status", "Required sign-offs approved", "Likely monthly running cost", "Last saved"] as const;
+export const REGISTER_COLUMNS = ["System", "Sector", "Pattern", "EU AI Act category (likely)", "High risks", "Owner", "Status", "Next review", "Review overdue", "Sign-off status", "Required sign-offs approved", "Sign-offs edited after recording", "Likely monthly running cost", "Last saved"] as const;
 
-export const registerCells = (r: RegisterRow): string[] => [r.name, r.sector, r.pattern, r.tier, String(r.highRisks), r.owner, statusLabel(r.status), r.nextReview, r.overdue ? "Yes" : "No", r.review, r.signoffs, String(r.monthlyCost), r.updated];
+export const registerCells = (r: RegisterRow): string[] => [r.name, r.sector, r.pattern, r.tier, String(r.highRisks), r.owner, statusLabel(r.status), r.nextReview, r.overdue ? "Yes" : "No", r.review, r.signoffs, String(r.altered), String(r.monthlyCost), r.updated];
 
 /** Spreadsheet programs run text that starts with these characters as a formula, so they are neutralised. */
 const safe = (s: string) => (/^[=+\-@\t\r]/.test(s) ? "'" + s : s);
@@ -75,7 +78,7 @@ const col = (i: number) => String.fromCharCode(65 + i);
 
 /** An Excel workbook with one sheet. Cells are plain text, so nothing in it can run as a formula. */
 export function registerToXlsx(rows: RegisterRow[], now = new Date()): Uint8Array {
-  const widths = [34, 26, 34, 24, 11, 22, 12, 13, 14, 18, 18, 18, 13];
+  const widths = [34, 26, 34, 24, 11, 22, 12, 13, 14, 18, 18, 18, 18, 13];
   const cell = (c: number, r: number, v: string, style: number) => `<c r="${col(c)}${r}" t="inlineStr" s="${style}"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
   const header = `<row r="1">${REGISTER_COLUMNS.map((h, c) => cell(c, 1, h, 1)).join("")}</row>`;
   const body = rows.map((r, i) => `<row r="${i + 2}">${registerCells(r).map((v, c) => cell(c, i + 2, v, 0)).join("")}</row>`).join("");

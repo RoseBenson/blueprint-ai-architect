@@ -56,7 +56,7 @@ export function buildSlides(plan: Plan, mode: Mode, valueInputs: Partial<ValueIn
   const rs = reviewState(plan, extras.reviews);
   const gov = extras.gov;
   if (gov.owner || extras.reviews.length) {
-    const outcome = (a: string) => { const r = extras.reviews.find((x) => x.area === a); return !r ? "Not yet reviewed" : `${OUTCOMES.find((o) => o.id === r.outcome)?.label ?? r.outcome}${rs.stale.includes(r.area) ? " (plan changed since)" : ""}\n${r.name || "Unnamed"}${r.role ? `, ${r.role}` : ""}, ${r.date}`; };
+    const outcome = (a: string) => { const r = extras.reviews.find((x) => x.area === a); return !r ? "Not yet reviewed" : `${OUTCOMES.find((o) => o.id === r.outcome)?.label ?? r.outcome}${rs.stale.includes(r.area) ? " (plan changed since)" : ""}${rs.altered.includes(r.area) ? " (record edited after it was made)" : ""}\n${r.name || "Unnamed"}${r.role ? `, ${r.role}` : ""}, ${r.date}`; };
     s.push({ title: "Ownership and sign-off", lead: `Owner: ${gov.owner || "not yet named"}. Status: ${STATUSES.find((x) => x.id === gov.status)?.label ?? gov.status}.${gov.nextReview ? ` Next review: ${gov.nextReview}.` : ""}`, table: { head: ["Review", "Outcome and reviewer"], rows: rs.required.map((a) => [areaInfo(a).label, outcome(a)]), firstColHeader: true }, notes: [`${CAUTION_TITLE}. ${CAUTION.review[mode]}`] });
   }
   s.push({ title: "Roadmap", table: { head: ["Phase", "Weeks", "Done when"], rows: plan.roadmap.map((ph) => [ph.name, String(ph.weeks), ph.exit[mode]]), firstColHeader: true } });

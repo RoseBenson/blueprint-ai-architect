@@ -28,7 +28,19 @@ export type Outcome = "approved" | "changes" | "rejected";
 export const OUTCOMES: { id: Outcome; label: string }[] = [{ id: "approved", label: "Approved" }, { id: "changes", label: "Changes needed" }, { id: "rejected", label: "Not approved" }];
 
 /** One recorded review. The fingerprint says which answers and cost assumptions it covered. */
-export interface Review { area: ReviewArea; name: string; role: string; date: string; outcome: Outcome; comment: string; fingerprint: string }
+export interface Review { area: ReviewArea; name: string; role: string; date: string; outcome: Outcome; comment: string; fingerprint: string; /** An edit check over the other fields. Empty on records made before it existed. */ seal: string }
+
+function hash16(s: string): string {
+  let a = 0x811c9dc5, b = 0x9747b28c;
+  for (let i = 0; i < s.length; i++) { a ^= s.charCodeAt(i); a = Math.imul(a, 0x01000193) >>> 0; b = Math.imul(b ^ s.charCodeAt(i), 0x85ebca6b) >>> 0; b ^= b >>> 13; }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+}
+/**
+ * An edit check, not a signature. Anyone who can run this code can recompute it, so it only reveals records that were changed by hand
+ * (for example in a backup file) without anyone recalculating the check. It cannot prove who made a record.
+ */
+export const sealReview = (r: Omit<Review, "seal">): string => hash16(JSON.stringify([r.area, r.name, r.role, r.date, r.outcome, r.comment, r.fingerprint]));
+export const isAltered = (r: Review): boolean => r.seal !== "" && r.seal !== sealReview(r);
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, n) : "");
@@ -52,7 +64,7 @@ export function cleanReviews(raw: unknown): Review[] {
     if (!isObj(r) || !AREAS.some((a) => a.id === r.area) || !OUTCOMES.some((o) => o.id === r.outcome) || !isDate(r.date)) continue;
     if (seen.has(r.area as string)) continue; // one record per area: the latest
     seen.add(r.area as string);
-    out.push({ area: r.area as ReviewArea, name: text(r.name, 80), role: text(r.role, 80), date: r.date, outcome: r.outcome as Outcome, comment: text(r.comment, 500), fingerprint: text(r.fingerprint, 16) });
+    out.push({ area: r.area as ReviewArea, name: text(r.name, 80), role: text(r.role, 80), date: r.date, outcome: r.outcome as Outcome, comment: text(r.comment, 500), fingerprint: text(r.fingerprint, 16), seal: text(r.seal, 16) });
   }
   return out.slice(0, AREAS.length);
 }
@@ -91,6 +103,8 @@ export interface ReviewState {
   approved: number;
   /** Areas whose record covers an older version of the plan. */
   stale: ReviewArea[];
+  /** Areas whose record no longer matches its edit check. */
+  altered: ReviewArea[];
 }
 
 export function reviewState(plan: Plan, reviews: Review[]): ReviewState {
@@ -105,7 +119,8 @@ export function reviewState(plan: Plan, reviews: Review[]): ReviewState {
   else if (approved === required.length) status = "approved";
   else if (!cur.length) status = "out of date";
   else status = "in review";
-  return { required, status, approved, stale };
+  const altered = reviews.filter(isAltered).map((r) => r.area);
+  return { required, status, approved, stale, altered };
 }
 
 export const today = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;

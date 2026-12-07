@@ -7,8 +7,6 @@ import type { Plan } from "../engine/plan";
 import type { Mode } from "../kb/types";
 import { copyText, download, svgToImg } from "../export";
 import { logoImage } from "../engine/brand";
-import { toDocx } from "../engine/docx";
-import { toPptx } from "../engine/pptx";
 import { buildSlides } from "../engine/slides";
 import { diagramSvg } from "./DiagramView";
 
@@ -38,10 +36,12 @@ export default function DocView({ plan, mode }: { plan: Plan; mode: Mode }) {
   const deck = () => toDeckHtml(plan, mode, svg, extras.value, new Date(), brand, extras);
   const OFFICE = { docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation" };
   const word = async () => {
+    const { toDocx } = await import("../engine/docx");
     const bytes = toDocx(blocks, { title: plan.profile.name, brand, logo: logoImage(brand), diagram: await svgToImg(svg) });
     download(`${name}-proposal.docx`, bytes as BlobPart, OFFICE.docx); flash("Word file saved");
   };
   const powerpoint = async () => {
+    const { toPptx } = await import("../engine/pptx");
     const bytes = toPptx(buildSlides(plan, mode, extras.value, new Date(), extras), { title: plan.profile.name, brand, logo: logoImage(brand), diagram: await svgToImg(svg) });
     download(`${name}-slides.pptx`, bytes as BlobPart, OFFICE.pptx); flash("PowerPoint file saved");
   };

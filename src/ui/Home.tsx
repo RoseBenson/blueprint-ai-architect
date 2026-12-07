@@ -3,6 +3,7 @@ import { EXAMPLES } from "../kb/examples";
 import { INDUSTRIES } from "../kb/industries";
 import { AiIntake } from "./AiPanel";
 import { InstallCard } from "./Install";
+import Welcome from "./Welcome";
 import { STEPS, store, useStore } from "../store";
 
 const GETS = [
@@ -35,6 +36,8 @@ export default function Home() {
         <AiIntake />
         <p className="fine">Takes about five minutes. Runs entirely in your browser: nothing you type is sent anywhere.</p>
       </section>
+
+      <Welcome />
 
       <section>
         <h2 className="h">Or see an example first</h2>

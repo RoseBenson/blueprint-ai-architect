@@ -13,6 +13,24 @@ async function precache() {
     const assets = [...html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)].map((m) => new URL(m[1], self.location.href).href);
     for (const url of assets) {
       await cache.add(url);
+      if (url.endsWith(".js")) {
+        // screens that load on demand are named inside the scripts, so follow those names and save them too
+        const root = new URL("./", self.location.href);
+        const seen = new Set([url]);
+        const queue = [url];
+        while (queue.length) {
+          const cur = queue.shift();
+          const js = await (await fetch(cur)).text();
+          // names appear either as assets/Name.js (relative to the app) or ./Name.js (relative to the script that imports them)
+          for (const m of js.matchAll(/(?:assets\/|\.\/)[A-Za-z0-9._-]+\.js/g)) {
+            const u = new URL(m[0], m[0].startsWith("./") ? cur : root).href;
+            if (seen.has(u)) continue;
+            seen.add(u);
+            await cache.add(u).catch(() => {});
+            queue.push(u);
+          }
+        }
+      }
       if (url.endsWith(".css")) {
         const css = await (await fetch(url)).text();
         const fonts = [...css.matchAll(/url\(([^)]+)\)/g)].map((m) => new URL(m[1].replace(/["']/g, ""), url).href).filter((f) => f.endsWith(".woff2"));
