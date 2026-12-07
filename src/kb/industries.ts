@@ -227,7 +227,7 @@ export const INDUSTRIES: Industry[] = [
         scope: d("Buying AI services usually has to follow formal procurement rules, and they differ by country.", "Procurement law and frameworks affect vendor selection, contract terms and lock-in. In England, Wales and Northern Ireland the Procurement Act 2023 applies to procedures started from 24 February 2025."),
         actions: d("Involve procurement early and write exit and data-ownership terms into contracts.", "Use compliant frameworks; specify data ownership, audit rights, portability and exit in contracts."),
         where: "Varies (UK, EU, US)", verified: "secondary",
-        sources: ["https://www.hsfkramer.com/notes/publiclaw/2025-posts/Nearly-there--the-Procurement-Act-2023-finally-goes-live-on-24-February"],
+        sources: ["https://www.gov.uk/government/publications/procurement-act-2023-short-guides/the-procurement-act-2023-a-short-guide-for-senior-leaders-html"],
       },
       {
         id: "records-foi", name: "Records management and freedom of information",
