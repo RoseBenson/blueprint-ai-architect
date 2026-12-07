@@ -32,7 +32,7 @@ function PlatformDetail({ p, mode }: { p: Platform; mode: Mode }) {
   );
 }
 
-function RouteCard({ r, mode, primary }: { r: Route; mode: Mode; primary?: boolean }) {
+export function RouteCard({ r, mode, primary }: { r: Route; mode: Mode; primary?: boolean }) {
   return (
     <section className={"card" + (primary ? " route-primary" : "")}>
       <div className="between"><h3>{r.platform.name}</h3><span className="pill low">{primary ? "Recommended start" : "Alternative"}</span></div>

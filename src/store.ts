@@ -11,7 +11,7 @@ import type { ValueInputs } from "./engine/value";
 import { QUESTIONS, normalizeProfile } from "./kb/questions";
 import type { CostAssumptions, Mode, Profile } from "./kb/types";
 
-export type View = "plan" | "ask" | "library" | "plans" | "register";
+export type View = "plan" | "ask" | "library" | "deploy" | "plans" | "register";
 export type Stage = "home" | "interview" | "results";
 export type ResultTab = "overview" | "architecture" | "cost" | "value" | "risks" | "compliance" | "security" | "readiness" | "review" | "roadmap" | "build" | "deploy" | "document";
 export const RESULT_TABS: { id: ResultTab; label: string }[] = [
@@ -89,7 +89,7 @@ export function parseState(raw: string | null): State {
   try { o = JSON.parse(raw); } catch { return s; }
   if (!isObj(o)) return s;
   if (o.mode === "plain" || o.mode === "tech") s.mode = o.mode;
-  if (o.view === "plan" || o.view === "ask" || o.view === "library" || o.view === "plans" || o.view === "register") s.view = o.view;
+  if (o.view === "plan" || o.view === "ask" || o.view === "library" || o.view === "deploy" || o.view === "plans" || o.view === "register") s.view = o.view;
   if (o.stage === "home" || o.stage === "interview" || o.stage === "results") s.stage = o.stage;
   if (typeof o.step === "number" && o.step >= 0 && o.step < STEPS) s.step = Math.floor(o.step);
   if (isObj(o.profile)) s.profile = o.profile as Partial<Profile>;

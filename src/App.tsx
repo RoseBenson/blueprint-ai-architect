@@ -6,6 +6,7 @@ import Interview from "./ui/Interview";
 // screens that are not needed to start the interview load when first opened
 const Ask = lazy(() => import("./ui/Ask"));
 const Library = lazy(() => import("./ui/Library"));
+const DeployGuide = lazy(() => import("./ui/DeployGuide"));
 const Plans = lazy(() => import("./ui/Plans"));
 const RegisterView = lazy(() => import("./ui/RegisterView"));
 const Results = lazy(() => import("./ui/Results"));
@@ -15,6 +16,7 @@ const NAV: { id: View; label: string }[] = [
   { id: "plan", label: "Plan" },
   { id: "ask", label: "Ask" },
   { id: "library", label: "Library" },
+  { id: "deploy", label: "Deploy" },
   { id: "register", label: "Register" },
   { id: "plans", label: "My plans" },
 ];
@@ -46,6 +48,7 @@ export default function App() {
         {s.view === "plan" && (s.stage === "home" ? <Home /> : s.stage === "interview" ? <Interview /> : <Results />)}
         {s.view === "ask" && <Ask />}
         {s.view === "library" && <Library />}
+        {s.view === "deploy" && <DeployGuide />}
         {s.view === "register" && <RegisterView />}
         {s.view === "plans" && <Plans />}
         </Suspense>

@@ -985,4 +985,12 @@ test("the platform knowledge base is well formed", () => {
   assert.ok(g.collectSources().some((x) => x.used.startsWith("Deploy:")));
 });
 
+test("the quick deploy guide inputs reach sensible routes", () => {
+  const r = (p) => g.adviseDeployment(g.buildPlan(p)).primary.platform.id;
+  assert.equal(r({ goals: ["qa"], users: "staff", volume: "small", sensitivity: "internal", hosting: "any", team: "devs" }), "render");
+  assert.equal(r({ goals: ["automate"], integration: "actions", users: "staff", volume: "small", sensitivity: "internal", hosting: "any", team: "none" }), "n8n");
+  assert.equal(r({ goals: ["predict"], users: "staff", volume: "large", sensitivity: "internal", hosting: "any", team: "devs" }), "cloudrun");
+  assert.equal(r({ goals: ["qa"], users: "customers", volume: "small", sensitivity: "public", hosting: "any", team: "devs" }), "netlify");
+});
+
 console.log(`\n${passed} tests passed${process.exitCode ? ", some FAILED" : ""}`);
