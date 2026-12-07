@@ -75,7 +75,8 @@ Three things go stale and need an owner: the example products in `src/kb/vendors
 - Sign-offs are notes typed into the browser. There are no accounts, no login and no tamper protection, and anyone who holds a backup file or a share link can change them. Each record has an edit check (a non-secret hash) that flags a record edited by hand in a backup file, but anyone can recompute it, so it does not prove who made a record. They are a lightweight record, not an electronic signature or an audit trail. Use your own approval system where a formal record is required.
 - The register covers only the plans saved in this browser (and anything restored from a backup). It does not collect plans from other people's browsers. Sharing it across a team means passing the backup file or the exported Excel file around; a shared register would need a server, which this app deliberately does not have.
 - The sign-off fingerprint covers the answers and the cost assumptions. It does not cover wording changes made when the rules and product content are updated.
-- The Word and PowerPoint files were opened and rendered in Microsoft Word, PowerPoint and Excel during development. They have not been tried in LibreOffice, Keynote, Google Docs or Google Slides, so layout there may differ.
+- The Word, PowerPoint and Excel files were opened and rendered in Microsoft Word, PowerPoint and Excel during development.
+- Google Workspace: upload the files to Google Drive and open them with Docs, Slides or Sheets (they convert on upload). A test import of a sample slide deck and register converted cleanly: 11 slides with their text, real tables and images, and the register's cells as plain text. The converted Word file was not inspected, and the visual layout in Google was not checked by eye, so look over a converted file before sending it. They have not been tried in LibreOffice or Keynote.
 
 ## Run it
 
