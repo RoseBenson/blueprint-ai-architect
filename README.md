@@ -103,3 +103,8 @@ Deployed to GitHub Pages by the workflow in `.github/workflows/deploy.yml`, whic
 Blueprint is a progressive web app. After the first visit it works without a connection, and browsers that support it
 offer "Install app" (a button in the header and a card on the home screen). On iPhone or iPad use Share, then "Add to Home Screen".
 The service worker only runs in production builds, and saved plans stay in the browser either way.
+
+## More from this collection
+
+- [Education technology solutions](https://github.com/RoseBenson/edtech-solutions): tools for teachers and young learners, covering lesson planning, marking, reading and quiz games.
+- [App showcase](https://github.com/RoseBenson/app-showcase): web apps for planning, decisions, compliance, health information, creativity and play.
