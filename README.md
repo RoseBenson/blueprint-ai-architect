@@ -1,5 +1,11 @@
 # Blueprint: a virtual AI solutions architect
 
+**Open it now: https://rosebenson.github.io/blueprint-ai-architect/**
+
+**Why it exists.** Teams that want to use AI often do not know where to begin: which kind of solution fits, what it would cost, what could go wrong and what rules apply. Blueprint holds that first meeting for you. It asks short questions in plain English or in technical language, then produces a design, a diagram, cost and effort estimates, risks, a compliance map and a business case you can share. It suits business leaders preparing a proposal and engineers sketching an architecture.
+
+**Private and honest.** It runs in your browser, so nothing you type leaves your computer, and it is rule-based. Its figures are estimates built on assumptions you can edit, and the compliance section is guidance, not legal advice.
+
 Blueprint interviews you the way an experienced architect would in a first meeting, then turns your answers into a
 complete, shareable AI solution design. It runs entirely in the browser: no server, no account, and nothing you
 type leaves your computer. (There is one optional exception, described under "Optional AI layer" below, which is off until you add your own key and click.)
